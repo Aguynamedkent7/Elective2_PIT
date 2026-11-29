@@ -196,7 +196,8 @@ fun Stepper(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(label.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, letterSpacing = 0.8.sp)
-                if (onText != null) {
+                // Only while editing: next to the label it cut "TOLERANCE" down to "TOL…" at rest.
+                if (onText != null && focused) {
                     Text(
                         stringResource(if (moreKeyboard) R.string.keyboard_numeric else R.string.keyboard_more),
                         Modifier.clickable { moreKeyboard = !moreKeyboard }

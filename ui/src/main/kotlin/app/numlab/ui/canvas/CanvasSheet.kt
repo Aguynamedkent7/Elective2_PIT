@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -205,7 +206,7 @@ private fun SheetHeader(st: WorkbenchState, rootRes: RootResult?, interpRes: Int
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (rootRes != null) {
                 app.numlab.ui.components.ConvBadge(rootRes, short = true)
-                Text(stringResource(R.string.iterations_n, rootRes.iterations), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text(pluralStringResource(R.plurals.iterations_n, rootRes.iterations, rootRes.iterations), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             } else {
                 SummaryChips(Solved.Interp(interpRes!!, st.interp.xEval))
             }

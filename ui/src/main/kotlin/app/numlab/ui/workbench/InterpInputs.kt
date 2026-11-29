@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -135,7 +136,7 @@ private fun PasteBox(text: String, onText: (String) -> Unit) {
                     parsed.odd -> stringResource(R.string.paste_odd)
                     parsed.rows.size < 2 -> stringResource(R.string.paste_hint)
                     capped -> stringResource(R.string.paste_capped, MAX_INTERP_POINTS, parsed.rows.size)
-                    else -> stringResource(R.string.paste_ok, parsed.rows.size)
+                    else -> pluralStringResource(R.plurals.paste_ok, parsed.rows.size, parsed.rows.size)
                 },
                 style = MaterialTheme.typography.bodySmall, color = if (parsed.odd) cs.error else cs.onSurfaceVariant,
             )

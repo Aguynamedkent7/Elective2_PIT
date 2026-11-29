@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -130,7 +131,7 @@ fun SummaryChips(solved: Solved) {
     when (solved) {
         is Solved.Root -> {
             ConvBadge(solved.res)
-            Text(stringResource(R.string.iterations_last_change, solved.res.iterations, fmtE(solved.res.finalAbs)),
+            Text(pluralStringResource(R.plurals.iterations_last_change, solved.res.iterations, solved.res.iterations, fmtE(solved.res.finalAbs)),
                 style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
         is Solved.Interp -> {
