@@ -131,4 +131,11 @@ class PropertyTest {
         )
         assertEquals("P(x) = -0.010383x^{3} - 0.3557x^{2} + 1.2076x", sin.toLatex())
     }
+
+    @Test
+    fun `stop note says f(x) is exactly 0 when bisection lands on the root`() {
+        val res = solveRoot(RootInput(RootMethod.BISECTION, "x", a = "-1", b = "1"))
+        assertEquals(0.0, res.rows.last().fx, 0.0)
+        assertEquals(StopNote.ExactZero, explainStep(res, res.rows.lastIndex).note)
+    }
 }

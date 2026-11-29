@@ -78,6 +78,7 @@ fun WorkingPane(res: RootResult, index: Int, onIndex: (Int) -> Unit) {
         w.note?.let { stop ->
             val note = when (stop) {
                 is StopNote.Converged -> stringResource(R.string.working_stop_converged, stop.change, stop.tol)
+                StopNote.ExactZero -> stringResource(R.string.working_stop_exact_zero)
                 StopNote.IterationLimit -> stringResource(R.string.working_stop_limit)
             }
             val c = NumLabTheme.colors
