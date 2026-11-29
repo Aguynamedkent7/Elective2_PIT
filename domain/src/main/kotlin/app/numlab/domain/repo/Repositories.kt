@@ -10,7 +10,7 @@ interface HistoryRepository {
     /** Pinned first, then most recently updated. */
     fun observe(): Flow<List<HistoryItem>>
 
-    /** Inserts, or bumps `updatedAt` when [run] equals the newest entry. Caps at 200 unpinned. */
+    /** Inserts, or bumps `updatedAt` when [run] equals the newest entry. Caps unpinned runs at 200; pinned runs don't count. */
     suspend fun save(run: RunInput): SaveResult
 
     /** Inserts a copy of [id] as a new entry (no dedupe). */

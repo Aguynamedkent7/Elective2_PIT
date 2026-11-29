@@ -12,7 +12,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-/** A function to plot; [f] returns NaN (or throws) where undefined. */
+/**
+ * A function to plot; [f] returns NaN (or throws) where undefined. [key] identifies the function across
+ * recompositions (e.g. the result it came from), so a fresh lambda doesn't force a re-sample (#21).
+ */
 data class Curve(
     val f: (Double) -> Double,
     val color: Color,
@@ -21,7 +24,11 @@ data class Curve(
     val fit: Boolean = true,
     val probe: Boolean = true,
     val label: String = "f(x)",
+    val key: Any? = null,
 )
+
+/** What a curve's samples depend on: its [Curve.key] when set, otherwise the lambda itself. */
+val Curve.sampleKey: Any get() = key ?: f
 
 enum class PointKind { DATA, ITER, ROOT, TARGET, TRUE }
 

@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -140,6 +140,6 @@ private fun TopBar(st: WorkbenchState, a: HomeActions, solved: app.numlab.ui.com
         }
         RoundBtn(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.cd_undo), a.vm::undo, enabled = st.canUndo, container = glass)
         RoundBtn(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.cd_redo), a.vm::redo, enabled = st.canRedo, container = glass)
-        ShareMenu(solved, { a.vm.save(true) }, a.copied, container = glass)
+        ShareMenu(solved, st.decimals, { a.vm.save(true) }, a.copied, container = glass)
     }
 }

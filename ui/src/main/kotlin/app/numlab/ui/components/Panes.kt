@@ -116,7 +116,10 @@ fun ErrorsPane(res: InterpResult, emptyText: String = stringResource(R.string.no
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Block(stringResource(R.string.p_expanded), res.poly, scroll = true)
         val m = res.metrics
+        // The comparison failed but P(xₑ) still stands: say why instead of "no comparison" (#11).
+        res.truthError?.let { ErrorBox(it) }
         if (m == null) {
+            if (res.truthError != null) return@Column
             Text(emptyText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }

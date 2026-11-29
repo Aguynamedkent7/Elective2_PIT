@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -39,6 +40,8 @@ import app.numlab.ui.motion.Motion
 import app.numlab.ui.theme.NumLabTheme
 import kotlin.math.abs
 import kotlin.math.max
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Readout shown after a tap (prototype tooltip). */
 data class Tip(val px: Float, val py: Float, val x: Double, val y: Double, val title: String)
@@ -93,8 +96,17 @@ fun Plot(
         val iw = max(10f, w - l - r)
         val ih = max(10f, h - t - b)
         val n = (iw / 1.3f).toInt().coerceIn(80, 600)
-        val samples = remember(view, curves, n) { curves.map { sample(it.f, view.first, view.second, n) } }
-        val (ylo, yhi) = lockY ?: yRange(samples, curves.map { it.fit }, points, view.first, view.second, includeZero)
+        // Sampled on Dispatchers.Default, keyed on what the samples depend on (CLAUDE.md; #21). The previous
+        // samples stay on screen until the new ones are ready.
+        val sampleKeys = curves.map { it.sampleKey }
+        val latestCurves by rememberUpdatedState(curves)
+        val sampled by produceState(emptyList<Pair<Curve, DoubleArray>>(), view, sampleKeys, n) {
+            val cs = latestCurves
+            val v = view
+            value = withContext(Dispatchers.Default) { cs.map { it to sample(it.f, v.first, v.second, n) } }
+        }
+        val samples = sampled.map { it.second }
+        val (ylo, yhi) = lockY ?: yRange(samples, sampled.map { it.first.fit }, points, view.first, view.second, includeZero)
         val m = Mapper(view.first, view.second, ylo, yhi, l, t, iw, ih)
         val paths = remember(samples, m.ylo, m.yhi, m.v0, m.v1, iw, ih) { samples.map { s -> toPath(s, m) } }
 
@@ -112,7 +124,8 @@ fun Plot(
             drawGridAndAxes(m, colors, text)
             drawOverlays(overlays, m)
             paths.forEachIndexed { i, p ->
-                val c = curves[i]
+                // Current style when it's still the same curve; the sampled one while new samples are on their way.
+                val c = curves.getOrNull(i)?.takeIf { it.sampleKey == sampled[i].first.sampleKey } ?: sampled[i].first
                 val path = if (i == 0 && drawOn.value < 1f) trim(p, drawOn.value) else p
                 drawCurve(path, c, m)
             }

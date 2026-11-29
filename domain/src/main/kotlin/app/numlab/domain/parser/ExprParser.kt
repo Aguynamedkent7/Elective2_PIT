@@ -44,29 +44,67 @@ private fun Tok.text(): String = when (this) {
     is Tok.Op -> v.toString()
 }
 
+/** Longest f(x) accepted (#7). Keeps the parser and the nested evaluator well inside the thread stack. */
+const val MAX_EXPR_LENGTH = 500
+
+/**
+ * Deepest parser nesting accepted (#7). Each sign, power or function argument counts 1 and each bracket
+ * level counts 2, so this allows about 100 levels of brackets.
+ */
+const val MAX_EXPR_DEPTH = 200
+
+private fun isWs(c: Char) = WS.matches(c.toString())
+
+/**
+ * Splits [src] into tokens. Whitespace separates names, so `x sin(x)` is `x · sin(x)` and `2 pi x` is
+ * `2 · pi · x` (#31; math.js strips all whitespace first). Spaces between digits still join, so `1 000` is 1000.
+ */
 private fun tokenize(src: String): List<Tok> {
-    val s = src.replace(WS, "").replace("π", "pi").replace('×', '*').replace('−', '-').replace('÷', '/')
+    if (src.length > MAX_EXPR_LENGTH) throw DomainException("Expression is too long (max $MAX_EXPR_LENGTH characters)")
+    val s = src.replace("π", "pi").replace('×', '*').replace('−', '-').replace('÷', '/')
     val toks = mutableListOf<Tok>()
     var i = 0
+    fun digitAfterSpaces(from: Int): Boolean {
+        var k = from
+        while (k < s.length && isWs(s[k])) k++
+        return k > from && k < s.length && (s[k].isAsciiDigit() || s[k] == '.')
+    }
     while (i < s.length) {
         val c = s[i]
         when {
+            isWs(c) -> i++
             c.isAsciiDigit() || c == '.' -> {
+                val text = StringBuilder()
                 var j = i
-                while (j < s.length && (s[j].isAsciiDigit() || s[j] == '.')) j++
-                if (j < s.length && (s[j] == 'e' || s[j] == 'E') && EXP_TAIL.containsMatchIn(s.substring(j + 1))) {
-                    j++
-                    if (s[j] == '+' || s[j] == '-') j++
-                    while (j < s.length && s[j].isAsciiDigit()) j++
+                while (j < s.length) {
+                    if (s[j].isAsciiDigit() || s[j] == '.') text.append(s[j++])
+                    else if (isWs(s[j]) && digitAfterSpaces(j)) { while (isWs(s[j])) j++ }
+                    else break
                 }
-                val text = s.substring(i, j)
-                toks += Tok.Num(text.toDoubleOrNull() ?: throw DomainException("Bad number \"$text\""))
+                if (j < s.length && (s[j] == 'e' || s[j] == 'E') && EXP_TAIL.containsMatchIn(s.substring(j + 1))) {
+                    text.append(s[j++])
+                    if (s[j] == '+' || s[j] == '-') text.append(s[j++])
+                    while (j < s.length && s[j].isAsciiDigit()) text.append(s[j++])
+                }
+                val t = text.toString()
+                toks += Tok.Num(t.toDoubleOrNull() ?: throw DomainException("Bad number \"$t\""))
                 i = j
             }
             c.isAsciiLetter() || c == '_' -> {
                 var j = i
                 while (j < s.length && (s[j].isAsciiLetter() || s[j].isAsciiDigit() || s[j] == '_')) j++
-                toks += Tok.Id(s.substring(i, j).lowercase())
+                val name = s.substring(i, j).lowercase()
+                // `log 10(x)` used to mean log10(x) (math.js strips spaces). Now that spaces separate names it
+                // would silently be log(10)·x, so ask for the intended spelling instead.
+                var k = j
+                while (k < s.length && isWs(s[k])) k++
+                if (k > j) {
+                    var m = k
+                    while (m < s.length && s[m].isAsciiDigit()) m++
+                    val joined = name + s.substring(k, m)
+                    if (m > k && joined in UNARY) throw DomainException("Write \"$joined\" without a space")
+                }
+                toks += Tok.Id(name)
                 i = j
             }
             c == '√' -> { toks += Tok.Id("sqrt"); i++ }
@@ -131,25 +169,39 @@ private class Parser(private val toks: List<Tok>) {
         return l
     }
 
-    private fun unary(): Fn {
+    private var depth = 0
+
+    // Every recursive path (brackets, function arguments with or without brackets, signs, powers, implicit
+    // products) goes through unary() or power(), so counting both bounds the parser's stack and the depth of
+    // the compiled lambda chain (#7).
+    private inline fun nested(block: () -> Fn): Fn {
+        if (++depth > MAX_EXPR_DEPTH) throw DomainException("Expression is nested too deeply")
+        try {
+            return block()
+        } finally {
+            depth--
+        }
+    }
+
+    private fun unary(): Fn = nested {
         if (isOp(peek(), '-')) {
             p++
             val a = unary()
-            return { x -> -a(x) }
+            return@nested { x -> -a(x) }
         }
         if (isOp(peek(), '+')) {
             p++
-            return unary()
+            return@nested unary()
         }
-        return power()
+        power()
     }
 
-    private fun power(): Fn {
+    private fun power(): Fn = nested {
         val base = atom()
-        if (!isOp(peek(), '^')) return base
+        if (!isOp(peek(), '^')) return@nested base
         p++
         val ex = unary()
-        return { x ->
+        return@nested { x ->
             val b = base(x)
             val e = ex(x)
             if (b == 0.0 && e < 0) throw DomainException("Division by zero at x = ${fmt(x, 4)}")

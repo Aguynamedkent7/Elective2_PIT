@@ -30,21 +30,29 @@ function applyFn(name, v) {
 }
 
 function tokenize(src) {
-  const s = src.replace(/\s+/g, '').replace(/π/g, 'pi').replace(/×/g, '*').replace(/−/g, '-').replace(/÷/g, '/');
+  // Whitespace separates names (`x sin(x)`, `2 pi x`) but spaces between digits still join (`1 000`). See DECISIONS.md (#31).
+  const s = src.replace(/π/g, 'pi').replace(/×/g, '*').replace(/−/g, '-').replace(/÷/g, '/');
   const toks = [];
   let i = 0;
   while (i < s.length) {
     const c = s[i];
-    if (/[0-9.]/.test(c)) {
+    if (/\s/.test(c)) {
+      i++;
+    } else if (/[0-9.]/.test(c)) {
       let j = i;
-      while (j < s.length && /[0-9.]/.test(s[j])) j++;
-      if ((s[j] === 'e' || s[j] === 'E') && /^[+-]?\d/.test(s.slice(j + 1))) {
-        j++;
-        if (s[j] === '+' || s[j] === '-') j++;
-        while (j < s.length && /[0-9]/.test(s[j])) j++;
+      let text = '';
+      for (;;) {
+        if (j < s.length && /[0-9.]/.test(s[j])) text += s[j++];
+        else if (/^\s+[0-9.]/.test(s.slice(j))) while (/\s/.test(s[j])) j++;
+        else break;
       }
-      const v = Number(s.slice(i, j));
-      if (Number.isNaN(v)) throw new MathError(`Bad number "${s.slice(i, j)}"`);
+      if ((s[j] === 'e' || s[j] === 'E') && /^[+-]?\d/.test(s.slice(j + 1))) {
+        text += s[j++];
+        if (s[j] === '+' || s[j] === '-') text += s[j++];
+        while (j < s.length && /[0-9]/.test(s[j])) text += s[j++];
+      }
+      const v = Number(text);
+      if (Number.isNaN(v)) throw new MathError(`Bad number "${text}"`);
       toks.push({ t: 'num', v });
       i = j;
     } else if (/[a-zA-Z_]/.test(c)) {
@@ -186,9 +194,20 @@ export function tryCompile(src) {
 }
 
 // ---------- numerical derivatives ----------
+// Central difference; one-sided when x ± h leaves f's domain (#19, see DECISIONS.md).
 export const deriv = (f, x, h = 1e-5) => {
   const hh = h * Math.max(1, Math.abs(x));
-  return (f(x + hh) - f(x - hh)) / (2 * hh);
+  try {
+    return (f(x + hh) - f(x - hh)) / (2 * hh);
+  } catch (e) {
+    if (!(e instanceof MathError)) throw e;
+    try {
+      return (f(x + hh) - f(x)) / hh;
+    } catch (e2) {
+      if (!(e2 instanceof MathError)) throw e2;
+      return (f(x) - f(x - hh)) / hh;
+    }
+  }
 };
 
 const binom = (n, k) => {
@@ -257,7 +276,7 @@ export function solveRoot(inp, opts = {}) {
       for (let i = 1; i <= maxIter; i++) {
         const fx = fcur;
         const d = deriv(f, x);
-        if (Math.abs(d) < 1e-12) throw new MathError(`f′(x) is about 0 at x = ${fmt(x, 4)}. Newton cannot continue`);
+        if (d === 0 || Math.abs(d) < 1e-12 * Math.abs(fcur)) throw new MathError(`f′(x) is about 0 at x = ${fmt(x, 4)}. Newton cannot continue`);
         const xn = x - fx / d;
         const abs = Math.abs(xn - x);
         const fn = f(xn);

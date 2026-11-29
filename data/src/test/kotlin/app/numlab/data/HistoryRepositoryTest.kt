@@ -2,13 +2,19 @@ package app.numlab.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.numlab.data.db.HistoryEntity
 import app.numlab.data.db.NumLabDatabase
+import app.numlab.data.prefs.DataStoreSettingsRepository
 import app.numlab.data.repo.HISTORY_CAP
 import app.numlab.data.repo.RoomHistoryRepository
+import app.numlab.domain.model.RunCodec
 import app.numlab.domain.model.RunInput
+import app.numlab.domain.model.Settings
 import app.numlab.domain.repo.SaveResult
 import app.numlab.domain.roots.RootInput
 import app.numlab.domain.roots.RootMethod
@@ -75,7 +81,7 @@ class HistoryRepositoryTest {
         repo.setPinned(keep.id, true)
         repeat(HISTORY_CAP + 5) { repo.save(run("r$it")) }
         val items = repo.observe().first()
-        assertEquals(HISTORY_CAP, items.size)
+        assertEquals(HISTORY_CAP + 1, items.size) // the cap counts unpinned runs only (#20)
         assertTrue(items.any { it.id == keep.id })
         assertTrue(items.none { it.run == run("r0") })
     }
@@ -88,5 +94,44 @@ class HistoryRepositoryTest {
         assertEquals(3, items.size)
         assertTrue(items.all { it.sample })
         assertTrue(items[0].pinned)
+    }
+
+    @Test
+    fun pinnedRunsDontCountTowardTheCap() = runTest {
+        repeat(HISTORY_CAP) {
+            repo.save(run("p$it"))
+            repo.setPinned(repo.observe().first().first { item -> item.run == run("p$it") }.id, true)
+        }
+        assertEquals(SaveResult.INSERTED, repo.save(run("new")))
+        val items = repo.observe().first()
+        assertEquals(HISTORY_CAP + 1, items.size)
+        assertTrue(items.any { it.run == run("new") }) // not deleted straight after "Saved" (#20)
+        repo.duplicate(items.first { it.run == run("new") }.id)
+        assertEquals(HISTORY_CAP + 2, repo.observe().first().size)
+    }
+
+    @Test
+    fun undecodableRowsAreSkipped() = runTest {
+        repo.save(run("good"))
+        db.history().insert(HistoryEntity(kind = "root", inputsJson = "{not json", schema = 1, pinned = false,
+            createdAt = 0, updatedAt = 0))
+        db.history().insert(HistoryEntity(kind = "root", inputsJson = RunCodec.encode(run("future")),
+            schema = RunCodec.SCHEMA + 1, pinned = false, createdAt = 0, updatedAt = 0))
+        val items = repo.observe().first() // used to throw and crash the app at start (#8)
+        assertEquals(listOf(run("good")), items.map { it.run })
+    }
+
+    @Test
+    fun junkDraftAndUnknownEnumsFallBack() = runTest {
+        val store = PreferenceDataStoreFactory.create { tmp.newFile("s.preferences_pb") }
+        store.edit {
+            it[stringPreferencesKey("lastRootInputs")] = "{\"type\":\"root\",\"input\":{\"method\":\"RENAMED\"}}"
+            it[stringPreferencesKey("themeMode")] = "SEPIA"
+            it[stringPreferencesKey("reduceMotionOverride")] = "SOMETIMES"
+        }
+        val settings = DataStoreSettingsRepository(store)
+        assertEquals(null, settings.draft.first().roots)
+        assertEquals(Settings().themeMode, settings.settings.first().themeMode)
+        assertEquals(Settings().motion, settings.settings.first().motion)
     }
 }

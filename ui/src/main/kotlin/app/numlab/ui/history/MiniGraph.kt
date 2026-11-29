@@ -26,7 +26,7 @@ fun MiniGraph(solved: Solved, modifier: Modifier = Modifier) {
             val pts = r.rows.map { PlotPoint(PointKind.ITER, it.x, it.fx, alpha = 0.5f) } +
                 PlotPoint(PointKind.ROOT, r.root, r.fRoot, stringResource(R.string.graph_point_root, fmt(r.root, 5)))
             val domain = remember(r) { domainFor(listOf(r.root) + r.rows.map { it.x } + r.used) }
-            Plot(listOf(Curve({ r.f.eval(it) }, curve, 2.8f)), pts, emptyList(), domain,
+            Plot(listOf(Curve({ r.f.eval(it) }, curve, 2.8f, key = r.f)), pts, emptyList(), domain,
                 stringResource(R.string.graph_a11y_root, fmt(r.root, 6)), modifier, interactive = false)
         }
         is Solved.Interp -> {
@@ -34,8 +34,8 @@ fun MiniGraph(solved: Solved, modifier: Modifier = Modifier) {
             val pts = r.points.map { PlotPoint(PointKind.DATA, it.x, it.y) } +
                 PlotPoint(PointKind.TARGET, r.xe, r.pxe, stringResource(R.string.p_label_short, fmt(r.xe, 3))) +
                 listOfNotNull(r.metrics?.let { PlotPoint(PointKind.TRUE, r.xe, it.yTrue) })
-            val curves = listOf(Curve(r.p, curve, 2.8f, fit = r.fTrue == null, label = "P(x)")) +
-                listOfNotNull(r.fTrue?.let { f -> Curve({ f.eval(it) }, ink2, 2f, dashed = true, probe = false) })
+            val curves = listOf(Curve(r.p, curve, 2.8f, fit = r.fTrue == null, label = "P(x)", key = r)) +
+                listOfNotNull(r.fTrue?.let { f -> Curve({ f.eval(it) }, ink2, 2f, dashed = true, probe = false, key = f) })
             val domain = remember(r) { domainFor(r.points.map { it.x }, 0.3) }
             Plot(curves, pts, emptyList(), domain, stringResource(R.string.graph_a11y_interp, fmt(r.xe, 3), fmt(r.pxe, 6)),
                 modifier, includeZero = false, interactive = false)

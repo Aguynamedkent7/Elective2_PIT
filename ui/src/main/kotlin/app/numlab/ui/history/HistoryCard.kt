@@ -23,10 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -69,6 +70,8 @@ import app.numlab.ui.theme.NumLabTheme
 import app.numlab.ui.theme.TNUM
 import app.numlab.ui.workbench.interpMethodShort
 import app.numlab.ui.workbench.rootMethodShort
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Card callbacks. */
 class CardActions(
@@ -121,8 +124,14 @@ fun HistoryCard(card: Card, whenLabel: String, decimals: Int, a: CardActions) {
     var sel by rememberSaveable(item.id) { mutableStateOf<Int?>(null) }
     val alternatives = remember(item.run) { item.run.alternatives() }
     val run = tryIdx?.let { alternatives.getOrNull(it) } ?: item.run
-    val result = if (run === item.run) card.result else remember(run) { solve(run) }
-    val solved = result.getOrNull()
+    // A "Try" alternative is solved on Dispatchers.Default, not in composition (#23).
+    // Until it's ready the card shows no numbers, never another method's result under this chip.
+    val tried by produceState<Result<Solved>?>(null, run) {
+        value = null
+        value = if (run === item.run) null else withContext(Dispatchers.Default) { solve(run) }
+    }
+    val result = if (run === item.run) card.result else tried
+    val solved = result?.getOrNull()
     val (bg, ink) = run.tint()
     val reduce = LocalReduceMotion.current
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(28.dp), bg, ink) {
@@ -147,9 +156,9 @@ fun HistoryCard(card: Card, whenLabel: String, decimals: Int, a: CardActions) {
                 },
                 Modifier.padding(top = 8.dp), style = MonoStyle.copy(fontSize = 13.sp), color = ink.copy(alpha = 0.75f), maxLines = 1,
             )
-            result.exceptionOrNull()?.let { ErrorBox(it.message.orEmpty(), Modifier.padding(top = 12.dp)) }
+            result?.exceptionOrNull()?.let { ErrorBox(it.message.orEmpty(), Modifier.padding(top = 12.dp)) }
             if (solved != null) {
-                Summary(solved, ink)
+                Summary(solved, decimals, ink)
                 Row(Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val root = solved is Solved.Root
                     ViewChip(R.string.tab_graph, Icons.AutoMirrored.Outlined.ShowChart, view == View.GRAPH, ink) { view = if (view == View.GRAPH) null else View.GRAPH }
@@ -201,10 +210,10 @@ fun HistoryCard(card: Card, whenLabel: String, decimals: Int, a: CardActions) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Summary(solved: Solved, ink: Color) {
+private fun Summary(solved: Solved, decimals: Int, ink: Color) {
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
-            Text(Fmt.fmt(if (solved is Solved.Root) solved.res.root else (solved as Solved.Interp).res.pxe, 6),
+            Text(Fmt.fmt(if (solved is Solved.Root) solved.res.root else (solved as Solved.Interp).res.pxe, decimals),
                 style = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = 38.sp, lineHeight = 44.sp,
                     fontFeatureSettings = TNUM), maxLines = 1, softWrap = false,
                 autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 38.sp))

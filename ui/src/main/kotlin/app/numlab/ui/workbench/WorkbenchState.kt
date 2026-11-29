@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import app.numlab.domain.interp.InterpInput
 import app.numlab.domain.interp.InterpMethod
 import app.numlab.domain.interp.InterpResult
+import app.numlab.domain.interp.MAX_INTERP_POINTS
 import app.numlab.domain.interp.NodeKind
 import app.numlab.domain.interp.PointRow
 import app.numlab.domain.interp.Truth
@@ -92,9 +93,12 @@ val BLANK_ROWS = List(3) { PointRow("", "") }
 fun pasteText(rows: List<PointRow>): String =
     rows.filter { it.x.isNotBlank() || it.y.isNotBlank() }.joinToString("\n") { "${it.x.trim()} ${it.y.trim()}" }
 
-/** Rows for edited Paste-mode text: blank text clears to [BLANK_ROWS], text with no pairs keeps the rows (null). */
+/**
+ * Rows for edited Paste-mode text: blank text clears to [BLANK_ROWS], text with no pairs keeps the rows (null).
+ * Only the first [MAX_INTERP_POINTS] are kept, so a huge paste can't build hundreds of text fields (#22).
+ */
 fun pastedRows(text: String): List<PointRow>? =
-    if (text.isBlank()) BLANK_ROWS else parsePoints(text).rows.ifEmpty { null }
+    if (text.isBlank()) BLANK_ROWS else parsePoints(text).rows.take(MAX_INTERP_POINTS).ifEmpty { null }
 val START_INTERP = InterpInput(InterpMethod.LAGRANGE, BLANK_ROWS, "")
 
 /** Root presets (prototype `PRESETS`): label to fx, a, b, x0, s0, s1. */
@@ -125,6 +129,19 @@ fun tolExp(tol: String): Int {
     val v = parseNumberOrNull(tol)
     return if (v != null && v.isFinite() && v > 0) Math.round(-kotlin.math.log10(v)).toInt().coerceIn(1, 12) else 5
 }
+
+/**
+ * Tolerance as shown in its stepper: `10⁻ᵏ` when it is exactly 1e-k (k in 1..12), otherwise the typed value,
+ * so a tolerance like 5e-4 is never displayed as a different power of ten (#16).
+ */
+fun tolDisplay(tol: String): String {
+    val v = parseNumberOrNull(tol) ?: return tol
+    val k = (1..12).firstOrNull { "1e-$it".toDouble() == v }
+    return if (k != null) "10${superscript(-k)}" else tol.trim()
+}
+
+/** True when [tol] is a usable tolerance (a number greater than 0). */
+fun tolValid(tol: String): Boolean = parseNumberOrNull(tol)?.let { it > 0 } == true
 
 private const val SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 fun superscript(n: Int): String = n.toString().map { if (it == '-') '⁻' else SUP[it - '0'] }.joinToString("")

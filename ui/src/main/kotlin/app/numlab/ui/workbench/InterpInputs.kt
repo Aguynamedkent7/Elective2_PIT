@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -37,8 +37,8 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.numlab.domain.interp.InterpInput
 import app.numlab.domain.interp.InterpMethod
+import app.numlab.domain.interp.MAX_INTERP_POINTS
 import app.numlab.domain.interp.PointRow
 import app.numlab.domain.interp.Truth
 import app.numlab.domain.interp.parsePoints
@@ -124,7 +125,8 @@ private fun PasteBox(text: String, onText: (String) -> Unit) {
                 textStyle = MonoStyle.copy(fontSize = 14.sp, lineHeight = 24.sp, color = cs.onSurface), cursorBrush = SolidColor(cs.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false))
         }
-        val bad = parsed.odd || parsed.rows.size < 2
+        val capped = parsed.rows.size > MAX_INTERP_POINTS
+        val bad = parsed.odd || parsed.rows.size < 2 || capped
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(if (bad) Icons.Outlined.WarningAmber else Icons.Outlined.Check, null, Modifier.size(14.dp),
                 tint = if (parsed.odd) cs.error else cs.onSurfaceVariant)
@@ -132,6 +134,7 @@ private fun PasteBox(text: String, onText: (String) -> Unit) {
                 when {
                     parsed.odd -> stringResource(R.string.paste_odd)
                     parsed.rows.size < 2 -> stringResource(R.string.paste_hint)
+                    capped -> stringResource(R.string.paste_capped, MAX_INTERP_POINTS, parsed.rows.size)
                     else -> stringResource(R.string.paste_ok, parsed.rows.size)
                 },
                 style = MaterialTheme.typography.bodySmall, color = if (parsed.odd) cs.error else cs.onSurfaceVariant,

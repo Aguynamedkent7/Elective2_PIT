@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +26,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
+import kotlinx.coroutines.delay
 
 /**
  * Anchored adaptive banner. Takes no space until ads may be requested, and collapses when none can
@@ -41,26 +44,39 @@ fun AdBanner(active: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+private const val RETRY_BASE_MS = 15_000L
+
 @Composable
 private fun Banner(widthDp: Int, active: Boolean) {
     val context = LocalContext.current
     val size = remember { AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp) }
-    var failed by remember { mutableStateOf(false) }
+    var failures by remember { mutableIntStateOf(0) }
+    val failed = failures > 0
     val adView = remember {
         AdView(context).apply {
             adUnitId = BuildConfig.ADMOB_BANNER_ID
             setAdSize(size)
             adListener = object : AdListener() {
-                override fun onAdLoaded() { failed = false }
-                override fun onAdFailedToLoad(error: LoadAdError) { failed = true }
+                override fun onAdLoaded() { failures = 0 }
+                override fun onAdFailedToLoad(error: LoadAdError) { failures++ }
             }
             loadAd(AdRequest.Builder().build())
         }
     }
     DisposableEffect(adView) { onDispose { adView.destroy() } }
+    var resumed by remember { mutableStateOf(false) }
     LifecycleResumeEffect(adView, active) {
+        resumed = true
         if (active) adView.resume() else adView.pause()
-        onPauseOrDispose { adView.pause() }
+        // Coming back after a failed load (e.g. back online) tries again at once (#27).
+        if (active && failures > 0) adView.loadAd(AdRequest.Builder().build())
+        onPauseOrDispose { resumed = false; adView.pause() }
+    }
+    // While visible, retry a failed load with backoff: 15 s, 30 s, 60 s, then every 2 min (#27).
+    LaunchedEffect(failures, active, resumed) {
+        if (failures == 0 || !active || !resumed) return@LaunchedEffect
+        delay(RETRY_BASE_MS shl (failures - 1).coerceAtMost(3))
+        adView.loadAd(AdRequest.Builder().build())
     }
     AndroidView(
         factory = { adView },

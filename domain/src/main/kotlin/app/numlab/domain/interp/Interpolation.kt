@@ -70,6 +70,8 @@ data class InterpResult(
     val basis: List<BasisTerm>?,
     val metrics: ErrorMetrics?,
     val fTrue: CompiledFn?,
+    /** Why the optional comparison failed (bad f(x), undefined at xₑ, bad true value); the result still stands (#11). */
+    val truthError: String? = null,
 )
 
 private const val NUMERIC_RANGE_ERROR =
@@ -147,6 +149,12 @@ fun nthDeriv(f: CompiledFn, x: Double, k: Int, h: Double): Double {
     return s / h.pow(k)
 }
 
+/**
+ * Most data points [interpolate] accepts (#22). Past ~20 the polynomial is numerically meaningless anyway,
+ * and the Lagrange expansion is O(n³).
+ */
+const val MAX_INTERP_POINTS = 50
+
 /** Port of `interpolate` in math.js. Throws [DomainException]. */
 fun interpolate(inp: InterpInput): InterpResult {
     val pts = inp.rows.mapNotNull { r ->
@@ -156,6 +164,7 @@ fun interpolate(inp: InterpInput): InterpResult {
         else Point(parseNumber(xs, "every x value"), parseNumber(ys, "every y value"))
     }.sortedBy { it.x }
     if (pts.size < 2) throw DomainException("Enter at least 2 data points")
+    if (pts.size > MAX_INTERP_POINTS) throw DomainException("Use at most $MAX_INTERP_POINTS data points")
     for (i in 1 until pts.size) if (pts[i].x == pts[i - 1].x) throw DomainException("x values must be distinct")
     val xe = parseNumber(inp.xEval, "x to evaluate")
     val n = pts.size - 1
@@ -259,28 +268,36 @@ fun interpolate(inp: InterpInput): InterpResult {
     val p: (Double) -> Double = if (inp.method == InterpMethod.LAGRANGE) lagrangeEval else newtonEval
     val pxe = requireFinite(p(xe))
 
-    val fTrue = if (inp.truth == Truth.FN) ExprParser.compileOrThrow(inp.fx) else null
-    val yTrue = when (inp.truth) {
-        Truth.FN -> fTrue!!.eval(xe)
-        Truth.VALUE -> parseNumber(inp.yTrue, "true value")
-        Truth.NONE -> null
+    // The comparison is optional: if it fails, keep P(xₑ) and report why instead of failing the run (#11).
+    var truthError: String? = null
+    val fTrue = if (inp.truth == Truth.FN) {
+        try { ExprParser.compileOrThrow(inp.fx) } catch (e: DomainException) { truthError = e.message; null }
+    } else null
+    val yTrue = try {
+        when (inp.truth) {
+            Truth.FN -> fTrue?.eval(xe)
+            Truth.VALUE -> parseNumber(inp.yTrue, "true value")
+            Truth.NONE -> null
+        }
+    } catch (e: DomainException) {
+        truthError = e.message
+        null
     }
-    val metrics = yTrue?.let {
-        val absoluteError = requireFinite(abs(it - pxe))
-        val rel = if (it == 0.0) null
-            else requireFinite((it - pxe) / it * 100)
-
-        ErrorMetrics(
-            it,
-            absoluteError,
-            rel,
-            rel?.let(::abs),
-            fTrue?.let { f -> bound(f, xs, xe) }
-        )
+    // Overflow in the error arithmetic (e.g. a subnormal true value) is also a comparison failure (#11).
+    val metrics = try {
+        yTrue?.let {
+            val absoluteError = requireFinite(abs(it - pxe))
+            val rel = if (it == 0.0) null else requireFinite((it - pxe) / it * 100)
+            ErrorMetrics(it, absoluteError, rel, rel?.let(::abs), fTrue?.let { f -> bound(f, xs, xe) })
+        }
+    } catch (e: DomainException) {
+        truthError = e.message
+        null
     }
     return InterpResult(
         method = inp.method, points = pts, n = n, xe = xe, p = p, pxe = pxe, coeffs = coeffs,
         poly = polyToString(coeffs), polyForm = polyForm, dd = dd, basis = basis, metrics = metrics, fTrue = fTrue,
+        truthError = truthError,
     )
 }
 

@@ -18,7 +18,7 @@ import app.numlab.domain.roots.RootInput
 import app.numlab.domain.roots.RootResult
 import app.numlab.domain.roots.Working
 import app.numlab.domain.roots.explainStep
-import app.numlab.domain.roots.findBrackets
+import app.numlab.domain.roots.suggestBrackets
 import app.numlab.domain.roots.solveRoot
 
 // Thin entry points for ViewModels (PLAN §3.2). Failures carry a DomainException whose
@@ -35,7 +35,7 @@ class InterpolateUseCase {
 class FindBracketsUseCase {
     /** Empty when `fx` doesn't compile. */
     operator fun invoke(fx: String): List<Pair<Double, Double>> =
-        ExprParser.compile(fx).map { findBrackets(it) }.getOrDefault(emptyList())
+        ExprParser.compile(fx).map { suggestBrackets(it) }.getOrDefault(emptyList())
 }
 
 class ExplainStepUseCase {
@@ -46,17 +46,18 @@ class ParsePointsUseCase {
     operator fun invoke(text: String): ParsedPoints = parsePoints(text)
 }
 
+/** [decimals] is the user's Decimals setting (#12); CSV keeps full precision. */
 class BuildExportUseCase {
-    operator fun invoke(result: RootResult, format: ExportFormat): String = when (format) {
+    operator fun invoke(result: RootResult, format: ExportFormat, decimals: Int = 6): String = when (format) {
         ExportFormat.CSV -> result.toCsv()
-        ExportFormat.LATEX -> result.toLatex()
-        ExportFormat.PLAIN -> result.toPlain()
+        ExportFormat.LATEX -> result.toLatex(decimals)
+        ExportFormat.PLAIN -> result.toPlain(decimals)
     }
 
-    operator fun invoke(result: InterpResult, format: ExportFormat): String = when (format) {
+    operator fun invoke(result: InterpResult, format: ExportFormat, decimals: Int = 6): String = when (format) {
         ExportFormat.CSV -> result.toCsv()
         ExportFormat.LATEX -> result.toLatex()
-        ExportFormat.PLAIN -> result.toPlain()
+        ExportFormat.PLAIN -> result.toPlain(decimals)
     }
 }
 

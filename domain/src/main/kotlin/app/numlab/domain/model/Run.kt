@@ -25,7 +25,23 @@ object RunCodec {
 
     fun encode(run: RunInput): String = json.encodeToString(RunInput.serializer(), run)
     fun decode(text: String): RunInput = json.decodeFromString(RunInput.serializer(), text)
+
+    /**
+     * [decode] that returns null for corrupt JSON, renamed enums or a row written by a newer [schema], so one bad
+     * history row or draft can't crash History or app start (#8).
+     */
+    fun decodeOrNull(text: String, schema: Int = SCHEMA): RunInput? =
+        if (schema > SCHEMA) null
+        else try {
+            decode(text)
+        } catch (_: IllegalArgumentException) { // SerializationException is one
+            null
+        }
 }
+
+/** `valueOf` that falls back to [default] for unknown stored names (#8). */
+inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =
+    enumValues<T>().firstOrNull { it.name == name } ?: default
 
 /** One notebook entry. */
 data class HistoryItem(

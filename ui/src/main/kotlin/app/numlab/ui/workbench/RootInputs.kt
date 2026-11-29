@@ -78,8 +78,10 @@ fun RootInputs(
             }
             val e = tolExp(inp.tol)
             item {
-                Stepper(stringResource(R.string.field_tolerance), "10${superscript(-e)}",
-                    { onChange { it.copy(tol = "1e-${minOf(12, e + 1)}") } }, { onChange { it.copy(tol = "1e-${maxOf(1, e - 1)}") } })
+                Stepper(stringResource(R.string.field_tolerance), tolDisplay(inp.tol),
+                    { onChange { it.copy(tol = "1e-${minOf(12, e + 1)}") } }, { onChange { it.copy(tol = "1e-${maxOf(1, e - 1)}") } },
+                    onText = { v -> onChange { it.copy(tol = v) } }, invalid = inp.tol.isNotBlank() && !tolValid(inp.tol),
+                    editText = inp.tol)
             }
             item {
                 val n = inp.maxIter.toIntOrNull()
