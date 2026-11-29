@@ -37,7 +37,10 @@ import app.numlab.domain.roots.RootResult
 import app.numlab.domain.usecase.BuildExportUseCase
 import app.numlab.ui.R
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A solved run, for export menus. */
 sealed interface Solved {
@@ -52,15 +55,16 @@ fun Solved.csv() = when (this) {
     is Solved.Interp -> export(res, ExportFormat.CSV)
 }
 
-fun Solved.latex() = when (this) {
-    is Solved.Root -> export(res, ExportFormat.LATEX)
-    is Solved.Interp -> export(res, ExportFormat.LATEX)
+/** [decimals] is the user's Decimals setting (#12). */
+fun Solved.latex(decimals: Int) = when (this) {
+    is Solved.Root -> export(res, ExportFormat.LATEX, decimals)
+    is Solved.Interp -> export(res, ExportFormat.LATEX, decimals)
 }
 
-/** "Copy result" text (prototype `textOf`). */
-fun Solved.resultText(ctx: Context): String = when (this) {
-    is Solved.Root -> ctx.getString(R.string.result_text_root, Fmt.fmt(res.root, 6), ctx.getString(methodLong(res.method)), res.iterations)
-    is Solved.Interp -> ctx.getString(R.string.result_text_interp, xEval, Fmt.fmt(res.pxe, 6))
+/** "Copy result" text (prototype `textOf`), with the user's Decimals setting (#12). */
+fun Solved.resultText(ctx: Context, decimals: Int): String = when (this) {
+    is Solved.Root -> ctx.getString(R.string.result_text_root, Fmt.fmt(res.root, decimals), ctx.getString(methodLong(res.method)), res.iterations)
+    is Solved.Interp -> ctx.getString(R.string.result_text_interp, xEval, Fmt.fmt(res.pxe, decimals))
 }
 
 fun methodLong(m: RootMethod) = when (m) {
@@ -70,13 +74,15 @@ fun methodLong(m: RootMethod) = when (m) {
 }
 
 /** Clipboard and share-sheet actions. */
-class Exporter(private val ctx: Context, private val copy: (String) -> Unit) {
+class Exporter(private val ctx: Context, private val scope: CoroutineScope, private val copy: (String) -> Unit) {
     fun copyText(text: String) = copy(text)
 
-    /** Writes the CSV to the cache and opens the share sheet through the FileProvider. */
-    fun shareCsv(csv: String) {
-        val dir = File(ctx.cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, "numlab.csv").apply { writeText(csv) }
+    /** Writes the CSV to the cache off the main thread (#23), then opens the share sheet through the FileProvider. */
+    fun shareCsv(csv: String) = scope.launch {
+        val file = withContext(Dispatchers.IO) {
+            val dir = File(ctx.cacheDir, "exports").apply { mkdirs() }
+            File(dir, "numlab.csv").apply { writeText(csv) }
+        }
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -91,13 +97,16 @@ fun rememberExporter(): Exporter {
     val scope = rememberCoroutineScope()
     val clipLabel = stringResource(R.string.app_name)
     return remember(ctx, clipLabel) {
-        Exporter(ctx) { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(clipLabel, text))) } }
+        Exporter(ctx, scope) { text -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(clipLabel, text))) } }
     }
 }
 
 /** Share button with Save / Copy result / CSV / LaTeX / Share CSV (prototype `ShareMenu`). */
 @Composable
-fun ShareMenu(solved: Solved?, onSave: () -> Unit, onCopied: (Int) -> Unit, container: Color = MaterialTheme.colorScheme.surface) {
+fun ShareMenu(
+    solved: Solved?, decimals: Int, onSave: () -> Unit, onCopied: (Int) -> Unit,
+    container: Color = MaterialTheme.colorScheme.surface,
+) {
     var open by remember { mutableStateOf(false) }
     val ex = rememberExporter()
     val ctx = LocalContext.current
@@ -107,13 +116,13 @@ fun ShareMenu(solved: Solved?, onSave: () -> Unit, onCopied: (Int) -> Unit, cont
         val close = { open = false }
         MenuRow(R.string.menu_save, Icons.Outlined.BookmarkBorder, ok) { close(); onSave() }
         MenuRow(R.string.menu_copy_result, Icons.Outlined.ContentCopy, ok) {
-            close(); ex.copyText(solved!!.resultText(ctx)); onCopied(R.string.copied_result)
+            close(); ex.copyText(solved!!.resultText(ctx, decimals)); onCopied(R.string.copied_result)
         }
         MenuRow(R.string.menu_copy_csv, Icons.Outlined.TableChart, ok) {
             close(); ex.copyText(solved!!.csv()); onCopied(R.string.copied_csv)
         }
         MenuRow(R.string.menu_copy_latex, Icons.AutoMirrored.Outlined.List, ok) {
-            close(); ex.copyText(solved!!.latex()); onCopied(R.string.copied_latex)
+            close(); ex.copyText(solved!!.latex(decimals)); onCopied(R.string.copied_latex)
         }
         MenuRow(R.string.menu_share_csv, Icons.Outlined.Share, ok) { close(); ex.shareCsv(solved!!.csv()) }
     }

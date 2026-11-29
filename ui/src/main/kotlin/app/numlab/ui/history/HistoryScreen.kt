@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -139,7 +139,7 @@ fun HistoryScreen(vm: HistoryViewModel, decimals: Int, nav: HistoryNav, adBanner
                             pin = { vm.togglePin(card.item) },
                             open = nav.openInputs,
                             openGraph = nav.openGraph,
-                            menu = { solved -> CardMenu(card, solved, nav, vm, delete, toast, ex) },
+                            menu = { solved -> CardMenu(card, solved, decimals, nav, vm, delete, toast, ex) },
                         ))
                     }
                 }
@@ -182,7 +182,7 @@ private fun Empty(noRuns: Boolean) {
 
 @Composable
 private fun CardMenu(
-    card: Card, solved: Solved?, nav: HistoryNav, vm: HistoryViewModel, delete: (HistoryItem) -> Unit, toast: (Int) -> Unit,
+    card: Card, solved: Solved?, decimals: Int, nav: HistoryNav, vm: HistoryViewModel, delete: (HistoryItem) -> Unit, toast: (Int) -> Unit,
     ex: app.numlab.ui.components.Exporter,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -194,9 +194,9 @@ private fun CardMenu(
             MenuRow(R.string.menu_open_inputs, Icons.Outlined.Edit) { open = false; nav.openInputs(card.item.run) }
             MenuRow(R.string.menu_open_graph, Icons.AutoMirrored.Outlined.ShowChart, ok) { open = false; nav.openGraph(card.item.run) }
             MenuRow(R.string.menu_duplicate, Icons.Outlined.LibraryAdd) { open = false; vm.duplicate(card.item); toast(R.string.duplicated) }
-            MenuRow(R.string.menu_copy_result, Icons.Outlined.ContentCopy, ok) { open = false; ex.copyText(solved!!.resultText(ctx)); toast(R.string.copied_result) }
+            MenuRow(R.string.menu_copy_result, Icons.Outlined.ContentCopy, ok) { open = false; ex.copyText(solved!!.resultText(ctx, decimals)); toast(R.string.copied_result) }
             MenuRow(R.string.menu_copy_csv, Icons.Outlined.TableChart, ok) { open = false; ex.copyText(solved!!.csv()); toast(R.string.copied_csv) }
-            MenuRow(R.string.menu_copy_latex, Icons.AutoMirrored.Outlined.List, ok) { open = false; ex.copyText(solved!!.latex()); toast(R.string.copied_latex) }
+            MenuRow(R.string.menu_copy_latex, Icons.AutoMirrored.Outlined.List, ok) { open = false; ex.copyText(solved!!.latex(decimals)); toast(R.string.copied_latex) }
             MenuRow(R.string.menu_delete, Icons.Outlined.DeleteOutline, danger = true) { open = false; delete(card.item) }
         }
     }

@@ -8,6 +8,7 @@ import app.numlab.domain.format.Fmt
 import app.numlab.domain.interp.InterpInput
 import app.numlab.domain.model.RunCodec
 import app.numlab.domain.model.RunInput
+import app.numlab.domain.model.enumOrDefault
 import app.numlab.domain.model.parseNumberOrNull
 import app.numlab.domain.parser.ExprParser
 import app.numlab.domain.repo.Draft
@@ -285,9 +286,9 @@ class WorkbenchViewModel @Inject constructor(
     }
 
     private fun restoreSaved(): WorkbenchState {
-        val root = saved.get<String>(KEY_ROOT)?.let { (RunCodec.decode(it) as RunInput.Root).input }
-        val interp = saved.get<String>(KEY_INTERP)?.let { (RunCodec.decode(it) as RunInput.Interp).input }
-        val module = saved.get<String>(KEY_MODULE)?.let(Module::valueOf)
+        val root = saved.get<String>(KEY_ROOT)?.let { (RunCodec.decodeOrNull(it) as? RunInput.Root)?.input }
+        val interp = saved.get<String>(KEY_INTERP)?.let { (RunCodec.decodeOrNull(it) as? RunInput.Interp)?.input }
+        val module = saved.get<String>(KEY_MODULE)?.let { enumOrDefault(it, Module.ROOTS) }
         return WorkbenchState(module ?: Module.ROOTS, root ?: START_ROOT, interp ?: START_INTERP,
             graphOpen = saved.get<Boolean>(KEY_GRAPH) == true)
     }

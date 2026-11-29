@@ -67,7 +67,8 @@ fun FxInput(value: String, onChange: (String) -> Unit, modifier: Modifier = Modi
     val cs = MaterialTheme.colorScheme
     var tfv by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     if (tfv.text != value) tfv = TextFieldValue(value, TextRange(value.length))
-    val error = if (value.isBlank()) null else ExprParser.compile(value).exceptionOrNull()?.message
+    // Compiled once per value, not on every recomposition (#23); input is capped at MAX_EXPR_LENGTH (#7).
+    val error = remember(value) { if (value.isBlank()) null else ExprParser.compile(value).exceptionOrNull()?.message }
     val focus = LocalFocusManager.current
     val update = { v: TextFieldValue -> tfv = v; if (v.text != value) onChange(v.text) }
     val label = stringResource(R.string.fx_label)

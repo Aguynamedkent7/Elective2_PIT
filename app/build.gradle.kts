@@ -64,6 +64,31 @@ android {
 
 kotlin { jvmToolchain(21) }
 
+// #24: a Play build must not ship test ads or an unsigned bundle. Packaging a release fails when the AdMob IDs
+// or keystore.properties are missing. `-Pnumlab.releaseCheck=false` skips this for local test builds
+// (docs/RELEASE.md). Compile, lint and unit-test tasks for the release variant are unaffected.
+val releaseConfigProblems: List<String> = buildList {
+    if (!providers.gradleProperty("numlab.admob.appId").isPresent) add("numlab.admob.appId is not set (release would serve test ads)")
+    if (!providers.gradleProperty("numlab.admob.bannerId").isPresent) add("numlab.admob.bannerId is not set (release would serve test ads)")
+    if (!rootProject.file("keystore.properties").exists()) add("keystore.properties is missing (release would be unsigned)")
+}
+val releaseCheck = providers.gradleProperty("numlab.releaseCheck").map { it != "false" }.getOrElse(true)
+val checkReleaseConfig by tasks.registering {
+    description = "Fails a release build that would ship test ads or be unsigned (#24)."
+    val problems = if (releaseCheck) releaseConfigProblems else emptyList()
+    doLast {
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Release build is not configured:\n" + problems.joinToString("\n") { "  - $it" } +
+                    "\nSee docs/RELEASE.md, or pass -Pnumlab.releaseCheck=false for a local test build.",
+            )
+        }
+    }
+}
+tasks.configureEach {
+    if (name == "packageRelease" || name == "packageReleaseBundle") dependsOn(checkReleaseConfig)
+}
+
 dependencies {
     implementation(project(":ui"))
     implementation(project(":data"))

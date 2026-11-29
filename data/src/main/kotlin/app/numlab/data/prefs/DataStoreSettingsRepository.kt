@@ -8,11 +8,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import app.numlab.domain.model.MotionPref
 import app.numlab.domain.model.RunCodec
 import app.numlab.domain.model.RunInput
 import app.numlab.domain.model.Settings
-import app.numlab.domain.model.ThemeMode
+import app.numlab.domain.model.enumOrDefault
 import app.numlab.domain.repo.Draft
 import app.numlab.domain.repo.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -38,12 +37,12 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
     private val d = Settings()
 
     private fun read(p: Preferences) = Settings(
-        themeMode = p[K.theme]?.let(ThemeMode::valueOf) ?: d.themeMode,
+        themeMode = enumOrDefault(p[K.theme], d.themeMode),
         dynamicColor = p[K.dynamic] ?: d.dynamicColor,
         decimals = p[K.decimals] ?: d.decimals,
         defaultTolerance = p[K.tol] ?: d.defaultTolerance,
         defaultMaxIter = p[K.maxIter] ?: d.defaultMaxIter,
-        motion = p[K.motion]?.let(MotionPref::valueOf) ?: d.motion,
+        motion = enumOrDefault(p[K.motion], d.motion),
         haptics = p[K.haptics] ?: d.haptics,
         restoreSession = p[K.restore] ?: d.restoreSession,
     )
@@ -66,8 +65,9 @@ class DataStoreSettingsRepository(private val store: DataStore<Preferences>) : S
 
     override val draft: Flow<Draft> = store.data.map { p ->
         Draft(
-            roots = p[K.lastRoot]?.let { RunCodec.decode(it) as? RunInput.Root },
-            interp = p[K.lastInterp]?.let { RunCodec.decode(it) as? RunInput.Interp },
+            // A draft that no longer decodes is dropped instead of crashing startup (#8).
+            roots = p[K.lastRoot]?.let { RunCodec.decodeOrNull(it) as? RunInput.Root },
+            interp = p[K.lastInterp]?.let { RunCodec.decodeOrNull(it) as? RunInput.Interp },
             lastModuleIsInterp = p[K.lastModule] == "interp",
         )
     }

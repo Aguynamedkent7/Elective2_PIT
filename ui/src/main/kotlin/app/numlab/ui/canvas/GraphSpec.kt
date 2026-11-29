@@ -77,7 +77,7 @@ fun rootSpec(res: RootResult, k: Int, stepMs: Int, dp: Int, ink: GraphInk): Grap
         }
     }
     val domain = remember(res) { domainFor(listOf(res.root) + rows.map { it.x } + res.used) }
-    return GraphSpec(listOf(Curve({ res.f.eval(it) }, ink.curve, 3f)), pts, ov, domain, true)
+    return GraphSpec(listOf(Curve({ res.f.eval(it) }, ink.curve, 3f, key = res.f)), pts, ov, domain, true)
 }
 
 /** Interpolation: P(x), dashed true f(x), draggable nodes, draggable evaluation line. */
@@ -86,7 +86,7 @@ fun interpSpec(res: InterpResult, ink: GraphInk, domain: Pair<Double, Double>): 
     val pts = res.points.mapIndexed { i, p -> PlotPoint(PointKind.DATA, p.x, p.y, dragId = i) }.toMutableList()
     pts += PlotPoint(PointKind.TARGET, res.xe, res.pxe, stringResource(R.string.p_label_short, fmt(res.xe, 3)))
     res.metrics?.let { pts += PlotPoint(PointKind.TRUE, res.xe, it.yTrue) }
-    val curves = mutableListOf(Curve(res.p, ink.curve, 3f, fit = res.fTrue == null, label = "P(x)"))
-    res.fTrue?.let { f -> curves += Curve({ f.eval(it) }, ink.ink2, 2f, dashed = true, probe = false) }
+    val curves = mutableListOf(Curve(res.p, ink.curve, 3f, fit = res.fTrue == null, label = "P(x)", key = res))
+    res.fTrue?.let { f -> curves += Curve({ f.eval(it) }, ink.ink2, 2f, dashed = true, probe = false, key = f) }
     return GraphSpec(curves, pts, listOf(Overlay.VLine(res.xe, ink.hot, draggable = true)), domain, false)
 }

@@ -23,7 +23,10 @@ passwords somewhere safe; enrol in **Play App Signing** on first upload so Googl
 signing key and this is only the upload key.
 
 ## AdMob IDs
-Without these properties, release builds use Google's test IDs and **earn nothing**. Create the app
+Release packaging (`assembleRelease`, `bundleRelease`) **fails** when these properties or
+`keystore.properties` are missing, so a Play build can never ship test ads or be unsigned (#24). For a
+local test build without them, pass `-Pnumlab.releaseCheck=false`; it then uses Google's test IDs and
+earns nothing. Create the app
 and a banner ad unit in the [AdMob console](https://apps.admob.com), then add to `gradle.properties`
 or `~/.gradle/gradle.properties`:
 
@@ -53,7 +56,7 @@ Outputs:
 
 ## Smoke test the release build
 ```sh
-./gradlew :app:assembleRelease
+./gradlew :app:assembleRelease          # add -Pnumlab.releaseCheck=false to test without real IDs/key
 adb install -r app/build/outputs/apk/release/app-release.apk
 adb shell am start -W -n app.numlab/.MainActivity   # TotalTime = cold start
 ```
@@ -68,4 +71,23 @@ then `bundletool install-apks --apks=numlab.apks`.
 - Data safety: declare what the Google Mobile Ads SDK collects and shares (see Google's
   [data disclosure guide](https://developers.google.com/admob/android/privacy/play-data-disclosure)).
   In Play Console, also set **Contains ads** to yes and answer **Advertising ID** with yes.
-- Privacy policy: Play requires a public URL for apps with ads. It must mention AdMob.
+- Privacy policy: Play requires a public URL for apps with ads. It must mention AdMob. Use
+  `docs/PRIVACY.md` on GitHub (the same URL as Settings → About → Privacy policy,
+  `about_privacy_url` in `ui/src/main/res/values/strings.xml`).
+
+### Data safety answers
+| Question | Answer |
+|---|---|
+| Does the app collect or share user data? | Yes, through the Google Mobile Ads SDK only |
+| Data types | Device or other IDs (advertising ID); App info and performance (crash logs, diagnostics); Approximate location (from IP) |
+| Shared with third parties? | Yes, with Google for advertising, analytics of ad delivery, and fraud prevention |
+| Processed ephemerally? | No |
+| Required or optional? | Required for ads; personalised ads follow the UMP consent choice |
+| Encrypted in transit? | Yes |
+| Can users request deletion? | No account data exists; history and settings stay on the device and are removed with the app |
+| Contains ads | Yes |
+| Advertising ID | Yes, used for advertising |
+
+NumLab itself has no accounts, analytics or servers. History and settings are only copied by Android's
+own backup and device transfer (`backup_rules.xml`, `data_extraction_rules.xml`), which NumLab doesn't
+read; Play's Data safety form doesn't count Android backup as collection.

@@ -17,8 +17,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -32,8 +37,9 @@ import app.numlab.ui.components.Seg
 import app.numlab.ui.components.Stepper
 import app.numlab.ui.theme.Bricolage
 import app.numlab.ui.workbench.StepperGrid
-import app.numlab.ui.workbench.superscript
+import app.numlab.ui.workbench.tolDisplay
 import app.numlab.ui.workbench.tolExp
+import app.numlab.ui.workbench.tolValid
 
 /** Settings sheet (PLAN §6.6). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,16 +74,19 @@ fun SettingsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel(stringResource(R.string.settings_defaults))
                 StepperGrid {
-                    val e = tolExp(s.defaultTolerance)
                     item {
-                        Stepper(stringResource(R.string.field_tolerance), "10${superscript(-e)}",
-                            { update { it.copy(defaultTolerance = "1e-${minOf(12, e + 1)}") } },
-                            { update { it.copy(defaultTolerance = "1e-${maxOf(1, e - 1)}") } })
+                        // Local text so typing isn't round-tripped through DataStore on every key (#16).
+                        var tol by remember { mutableStateOf(s.defaultTolerance) }
+                        val e = tolExp(tol)
+                        fun setTol(v: String) { tol = v; if (tolValid(v)) update { it.copy(defaultTolerance = v) } }
+                        Stepper(stringResource(R.string.field_tolerance), tolDisplay(tol),
+                            { setTol("1e-${minOf(12, e + 1)}") }, { setTol("1e-${maxOf(1, e - 1)}") },
+                            onText = ::setTol, invalid = !tolValid(tol), editText = tol)
                     }
                     item {
                         val n = s.defaultMaxIter.toIntOrNull() ?: 100
                         Stepper(stringResource(R.string.field_max_iter), n.toString(),
-                            { update { it.copy(defaultMaxIter = (n - 10).coerceAtLeast(5).toString()) } },
+                            { update { it.copy(defaultMaxIter = (n - 10).coerceAtLeast(1).toString()) } },
                             { update { it.copy(defaultMaxIter = (n + 10).coerceAtMost(MAX_ITER_CAP).toString()) } })
                     }
                     wide {
@@ -93,6 +102,10 @@ fun SettingsSheet(
                 SectionLabel(stringResource(R.string.settings_about))
                 Text(stringResource(R.string.about_version, version), style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.about_privacy), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                // Play requires a privacy policy for apps with ads (#24). Opens in the browser; no app feature needs it.
+                val uri = LocalUriHandler.current
+                val policy = stringResource(R.string.about_privacy_url)
+                TextButton({ runCatching { uri.openUri(policy) } }) { Text(stringResource(R.string.about_privacy_policy)) }
                 onAdPrivacy?.let { TextButton(it) { Text(stringResource(R.string.ad_privacy_options)) } }
                 Text(stringResource(R.string.about_licences), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }

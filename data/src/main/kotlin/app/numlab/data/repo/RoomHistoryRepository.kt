@@ -32,7 +32,8 @@ class RoomHistoryRepository(
 ) : HistoryRepository {
     private val dao = db.history()
 
-    override fun observe(): Flow<List<HistoryItem>> = dao.observe().map { list -> list.map { it.toItem() } }
+    // Rows that no longer decode are skipped rather than failing the whole list (#8).
+    override fun observe(): Flow<List<HistoryItem>> = dao.observe().map { list -> list.mapNotNull { it.toItemOrNull() } }
 
     // Dedupe against any entry with the same inputs (prototype behaviour), not only the newest.
     override suspend fun save(run: RunInput): SaveResult = db.withTransaction {
@@ -45,21 +46,29 @@ class RoomHistoryRepository(
         }
         dao.insert(HistoryEntity(kind = run.kind(), inputsJson = json, schema = RunCodec.SCHEMA,
             pinned = false, createdAt = now, updatedAt = now))
-        val over = dao.count() - HISTORY_CAP
-        if (over > 0) dao.deleteOldestUnpinned(over)
+        trim()
         SaveResult.INSERTED
+    }
+
+    /** Keeps at most [HISTORY_CAP] unpinned runs; pinned runs don't count (#20). */
+    private suspend fun trim() {
+        val over = dao.countUnpinned() - HISTORY_CAP
+        if (over > 0) dao.deleteOldestUnpinned(over)
     }
 
     override suspend fun duplicate(id: Long) {
         val e = dao.get(id) ?: return
         val now = clock()
-        dao.insert(e.copy(id = 0, pinned = false, sample = false, createdAt = now, updatedAt = now))
+        db.withTransaction {
+            dao.insert(e.copy(id = 0, pinned = false, sample = false, createdAt = now, updatedAt = now))
+            trim()
+        }
     }
 
     override suspend fun delete(id: Long): HistoryItem? {
         val e = dao.get(id) ?: return null
         dao.delete(id)
-        return e.toItem()
+        return e.toItemOrNull()
     }
 
     override suspend fun restore(item: HistoryItem) {
@@ -81,8 +90,8 @@ class RoomHistoryRepository(
         prefs.edit { it[SEEDED] = true }
     }
 
-    private fun HistoryEntity.toItem() =
-        HistoryItem(id, RunCodec.decode(inputsJson), pinned, createdAt, updatedAt, sample)
+    private fun HistoryEntity.toItemOrNull() =
+        RunCodec.decodeOrNull(inputsJson, schema)?.let { HistoryItem(id, it, pinned, createdAt, updatedAt, sample) }
 
     private fun RunInput.kind() = if (this is RunInput.Root) "root" else "interp"
 

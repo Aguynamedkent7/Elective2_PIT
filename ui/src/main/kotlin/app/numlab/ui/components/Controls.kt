@@ -7,24 +7,24 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
@@ -42,14 +42,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -178,10 +179,13 @@ fun Stepper(
     modifier: Modifier = Modifier,
     onText: ((String) -> Unit)? = null,
     invalid: Boolean = false,
+    editText: String = display,
 ) {
     val cs = MaterialTheme.colorScheme
     val tick = rememberTick()
     var moreKeyboard by remember(label) { mutableStateOf(false) }
+    // [display] can be a pretty form (10⁻⁵); while the field is focused it shows the raw [editText] (#16).
+    var focused by remember { mutableStateOf(false) }
     Row(
         modifier.heightIn(min = 56.dp).background(cs.surfaceVariant, RoundedCornerShape(16.dp))
             .then(if (invalid) Modifier.border(2.dp, cs.error, RoundedCornerShape(16.dp)) else Modifier),
@@ -209,7 +213,9 @@ fun Stepper(
                 Text(display, style = style)
             } else {
                 BasicTextField(
-                    display, onText, Modifier.fillMaxWidth().semantics { stateDescription = label }, textStyle = style,
+                    if (focused) editText else display, onText,
+                    Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.semantics { stateDescription = label },
+                    textStyle = style,
                     singleLine = true, cursorBrush = SolidColor(cs.primary),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = if (moreKeyboard) KeyboardType.Ascii else KeyboardType.Decimal,

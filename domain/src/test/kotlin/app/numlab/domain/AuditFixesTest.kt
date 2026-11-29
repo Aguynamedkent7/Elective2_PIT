@@ -8,6 +8,11 @@ import app.numlab.domain.interp.PointRow
 import app.numlab.domain.interp.Truth
 import app.numlab.domain.interp.interpolate
 import app.numlab.domain.model.DomainException
+import app.numlab.domain.model.MotionPref
+import app.numlab.domain.model.RunCodec
+import app.numlab.domain.model.RunInput
+import app.numlab.domain.model.ThemeMode
+import app.numlab.domain.model.enumOrDefault
 import app.numlab.domain.parser.ExprParser
 import app.numlab.domain.parser.MAX_EXPR_DEPTH
 import app.numlab.domain.parser.MAX_EXPR_LENGTH
@@ -17,14 +22,14 @@ import app.numlab.domain.roots.findBrackets
 import app.numlab.domain.roots.solveRoot
 import app.numlab.domain.roots.suggestBrackets
 import app.numlab.domain.usecase.BuildExportUseCase
+import kotlin.math.PI
+import kotlin.math.sin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import kotlin.math.PI
-import kotlin.math.sin
 
 /** Regression tests for the Nov 2026 audit (#35). */
 class AuditFixesTest {
@@ -157,5 +162,19 @@ class AuditFixesTest {
         assertTrue(Regex("""x\^\{\*\} \\approx 1\.41421356\d\d""").matches(export(r, ExportFormat.LATEX, 10)))
         val p = interpolate(InterpInput(InterpMethod.LAGRANGE, line, "1.5"))
         assertTrue(export(p, ExportFormat.PLAIN, 3).startsWith("P(1.5) = 0.500\n"))
+    }
+
+    // ---- #8: undecodable rows and unknown enum names ----
+
+    @Test
+    fun `decodeOrNull and enumOrDefault never throw`() {
+        val run = RunInput.Root(RootInput(RootMethod.NEWTON, "x^2 - 2", x0 = "1"))
+        assertEquals(run, RunCodec.decodeOrNull(RunCodec.encode(run)))
+        assertNull(RunCodec.decodeOrNull("{not json"))
+        assertNull(RunCodec.decodeOrNull("""{"type":"root","input":{"method":"RENAMED","fx":"x"}}"""))
+        assertNull(RunCodec.decodeOrNull(RunCodec.encode(run), schema = RunCodec.SCHEMA + 1))
+        assertEquals(ThemeMode.DARK, enumOrDefault("DARK", ThemeMode.SYSTEM))
+        assertEquals(ThemeMode.SYSTEM, enumOrDefault("SEPIA", ThemeMode.SYSTEM))
+        assertEquals(MotionPref.SYSTEM, enumOrDefault(null, MotionPref.SYSTEM))
     }
 }

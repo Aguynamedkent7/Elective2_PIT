@@ -49,6 +49,9 @@ interface HistoryDao {
     @Query("SELECT COUNT(*) FROM history")
     suspend fun count(): Int
 
+    @Query("SELECT COUNT(*) FROM history WHERE pinned = 0")
+    suspend fun countUnpinned(): Int
+
     @Query(
         "DELETE FROM history WHERE id IN " +
             "(SELECT id FROM history WHERE pinned = 0 ORDER BY updatedAt ASC, id ASC LIMIT :n)",
