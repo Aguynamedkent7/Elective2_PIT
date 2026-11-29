@@ -31,7 +31,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35])
+// #52: keep this at 34. For SDK 35+, Robolectric (4.17 and 4.18.1) opens the android-all jar from a
+// URL-encoded path, so a space in the user folder (".m2" or temp dir) fails with NoSuchFileException
+// and every SQLite call then throws UnsatisfiedLinkError. SDK 34 loads the same native SQLite safely.
+@Config(sdk = [34])
 class HistoryRepositoryTest {
     @get:Rule val tmp = TemporaryFolder()
     private lateinit var db: NumLabDatabase

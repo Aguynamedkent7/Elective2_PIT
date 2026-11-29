@@ -63,7 +63,9 @@ fun Solved.latex(decimals: Int) = when (this) {
 
 /** "Copy result" text (prototype `textOf`), with the user's Decimals setting (#12). */
 fun Solved.resultText(ctx: Context, decimals: Int): String = when (this) {
-    is Solved.Root -> ctx.getString(R.string.result_text_root, Fmt.fmt(res.root, decimals), ctx.getString(methodLong(res.method)), res.iterations)
+    is Solved.Root -> ctx.resources.getQuantityString(
+        R.plurals.result_text_root, res.iterations, Fmt.fmt(res.root, decimals), ctx.getString(methodLong(res.method)), res.iterations,
+    )
     is Solved.Interp -> ctx.getString(R.string.result_text_interp, xEval, Fmt.fmt(res.pxe, decimals))
 }
 

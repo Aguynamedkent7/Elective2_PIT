@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -90,7 +91,7 @@ fun ConvBadge(res: RootResult, short: Boolean = false) = if (res.converged) {
     Badge(stringResource(R.string.converged), BadgeKind.OK, icon = Icons.Outlined.Check)
 } else {
     Badge(
-        if (short) stringResource(R.string.not_converged_short) else stringResource(R.string.not_converged, res.iterations),
+        if (short) stringResource(R.string.not_converged_short) else pluralStringResource(R.plurals.not_converged, res.iterations, res.iterations),
         BadgeKind.WARN, icon = Icons.Outlined.WarningAmber,
     )
 }
