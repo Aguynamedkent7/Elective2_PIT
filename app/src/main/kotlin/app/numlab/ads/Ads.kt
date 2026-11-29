@@ -43,10 +43,17 @@ object Ads {
                 if (live == null) {
                     consentRequested.set(false) // ask again on the next onCreate
                 } else {
-                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(live) { refresh(live, info) }
+                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(live) { formError ->
+                        // Form failed or its Activity went away (e.g. rotated while open): ask again next time.
+                        if (formError != null || live.isDestroyed) consentRequested.set(false)
+                        refresh(live, info)
+                    }
                 }
             },
-            { refresh(activity, info) },
+            {
+                consentRequested.set(false) // e.g. offline: retry on the next onCreate instead of never
+                refresh(activity, info)
+            },
         )
     }
 

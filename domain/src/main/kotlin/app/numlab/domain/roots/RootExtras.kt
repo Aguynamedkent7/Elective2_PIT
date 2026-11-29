@@ -123,8 +123,8 @@ fun explainStep(res: RootResult, idx: Int): Working {
         res.method == RootMethod.NEWTON && idx == 0 -> lines += WorkLine(StepTitle.STARTING_GUESS, "x₀ = ${fmt(r.x, d)}")
         res.method == RootMethod.NEWTON -> {
             val p = res.rows[idx - 1]
-            val dv = deriv(f, p.x)
-            lines += WorkLine(StepTitle.SLOPE, "f′(xₙ₋₁) ≈ (f(x+h) − f(x−h)) / 2h = ${fmt(dv, d)}")
+            val (dv, diff) = derivWithFormula(f, p.x)
+            lines += WorkLine(StepTitle.SLOPE, "f′(xₙ₋₁) ≈ ${diff.formula} = ${fmt(dv, d)}")
             lines += WorkLine(StepTitle.NEWTON_STEP, "xₙ = xₙ₋₁ − f(xₙ₋₁) / f′(xₙ₋₁) = ${fmt(p.x, d)} − " +
                 "(${fmt(p.fx, d)}) / (${fmt(dv, d)}) = ${fmt(r.x, d)}")
         }

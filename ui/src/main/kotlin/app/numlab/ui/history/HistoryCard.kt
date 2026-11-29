@@ -125,11 +125,13 @@ fun HistoryCard(card: Card, whenLabel: String, decimals: Int, a: CardActions) {
     val alternatives = remember(item.run) { item.run.alternatives() }
     val run = tryIdx?.let { alternatives.getOrNull(it) } ?: item.run
     // A "Try" alternative is solved on Dispatchers.Default, not in composition (#23).
+    // Until it's ready the card shows no numbers, never another method's result under this chip.
     val tried by produceState<Result<Solved>?>(null, run) {
+        value = null
         value = if (run === item.run) null else withContext(Dispatchers.Default) { solve(run) }
     }
-    val result = if (run === item.run) card.result else tried ?: card.result
-    val solved = result.getOrNull()
+    val result = if (run === item.run) card.result else tried
+    val solved = result?.getOrNull()
     val (bg, ink) = run.tint()
     val reduce = LocalReduceMotion.current
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(28.dp), bg, ink) {
@@ -154,7 +156,7 @@ fun HistoryCard(card: Card, whenLabel: String, decimals: Int, a: CardActions) {
                 },
                 Modifier.padding(top = 8.dp), style = MonoStyle.copy(fontSize = 13.sp), color = ink.copy(alpha = 0.75f), maxLines = 1,
             )
-            result.exceptionOrNull()?.let { ErrorBox(it.message.orEmpty(), Modifier.padding(top = 12.dp)) }
+            result?.exceptionOrNull()?.let { ErrorBox(it.message.orEmpty(), Modifier.padding(top = 12.dp)) }
             if (solved != null) {
                 Summary(solved, decimals, ink)
                 Row(Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

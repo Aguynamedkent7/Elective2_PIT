@@ -60,15 +60,25 @@ const val MAX_ITER_CAP = 10_000
  * Central difference with `h = 1e-5·max(1,|x|)`. Falls back to a forward, then a backward difference when
  * `x ± h` leaves f's domain, e.g. `sqrt(x)` at 0 (#19).
  */
-fun deriv(f: CompiledFn, x: Double, h: Double = 1e-5): Double {
+fun deriv(f: CompiledFn, x: Double, h: Double = 1e-5): Double = derivWithFormula(f, x, h).first
+
+/** Which finite difference [deriv] used, so the Working pane can show the right formula. */
+enum class Difference(val formula: String) {
+    CENTRAL("(f(x+h) − f(x−h)) / 2h"),
+    FORWARD("(f(x+h) − f(x)) / h"),
+    BACKWARD("(f(x) − f(x−h)) / h"),
+}
+
+/** [deriv] plus the [Difference] it used. */
+fun derivWithFormula(f: CompiledFn, x: Double, h: Double = 1e-5): Pair<Double, Difference> {
     val hh = h * max(1.0, abs(x))
     return try {
-        (f.eval(x + hh) - f.eval(x - hh)) / (2 * hh)
+        (f.eval(x + hh) - f.eval(x - hh)) / (2 * hh) to Difference.CENTRAL
     } catch (_: DomainException) {
         try {
-            (f.eval(x + hh) - f.eval(x)) / hh
+            (f.eval(x + hh) - f.eval(x)) / hh to Difference.FORWARD
         } catch (_: DomainException) {
-            (f.eval(x) - f.eval(x - hh)) / hh
+            (f.eval(x) - f.eval(x - hh)) / hh to Difference.BACKWARD
         }
     }
 }

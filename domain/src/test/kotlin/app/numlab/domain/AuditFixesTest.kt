@@ -18,6 +18,8 @@ import app.numlab.domain.parser.MAX_EXPR_DEPTH
 import app.numlab.domain.parser.MAX_EXPR_LENGTH
 import app.numlab.domain.roots.RootInput
 import app.numlab.domain.roots.RootMethod
+import app.numlab.domain.roots.StepTitle
+import app.numlab.domain.roots.explainStep
 import app.numlab.domain.roots.findBrackets
 import app.numlab.domain.roots.solveRoot
 import app.numlab.domain.roots.suggestBrackets
@@ -65,7 +67,10 @@ class AuditFixesTest {
             assertTrue(ExprParser.compile(minus).exceptionOrNull() is DomainException)
             val pow = List(MAX_EXPR_DEPTH + 1) { "x" }.joinToString("^")
             assertTrue(ExprParser.compile(pow).exceptionOrNull() is DomainException)
+            // Function arguments without brackets are counted too.
+            assertTrue(ExprParser.compile("√".repeat(MAX_EXPR_LENGTH - 1) + "x").exceptionOrNull() is DomainException)
             // Ordinary nesting still works.
+            assertEquals(2.0, eval("(".repeat(90) + "x" + ")".repeat(90), 2.0))
             assertEquals(2.0, eval("(".repeat(40) + "x" + ")".repeat(40), 2.0))
             assertEquals(2.0, eval("--x", 2.0))
         }
@@ -81,6 +86,10 @@ class AuditFixesTest {
         assertEquals(1001.0, eval("1 000 + x", 1.0))
         assertEquals(1.5e-3, eval("1.5e-3 + 0x", 7.0))
         assertEquals(-2.0, eval("x^3 - x - 2", -1.0))
+        // A space inside a function name is an error, not a different function (log 10(x) ≠ log(10)·x).
+        assertEquals("Write \"log10\" without a space", ExprParser.compile("log 10(x)").exceptionOrNull()?.message)
+        assertEquals("Write \"log2\" without a space", ExprParser.compile("log 2(x)").exceptionOrNull()?.message)
+        assertEquals(kotlin.math.ln(10.0) * 3, eval("ln 10 x", 3.0), 1e-12)
     }
 
     // ---- #11: comparison failure keeps the result ----
@@ -103,6 +112,10 @@ class AuditFixesTest {
         assertEquals("Unknown symbol \"foo\"", badFn.truthError)
         val badValue = interpolate(InterpInput(InterpMethod.LAGRANGE, line, "1.5", Truth.VALUE, yTrue = ""))
         assertEquals("Enter a number for true value", badValue.truthError)
+        val overflow = interpolate(InterpInput(InterpMethod.LAGRANGE, line, "1.5", Truth.VALUE, yTrue = "1e-310"))
+        assertEquals(0.5, overflow.pxe, 1e-12)
+        assertNull(overflow.metrics)
+        assertNotNull(overflow.truthError)
         val fine = interpolate(InterpInput(InterpMethod.LAGRANGE, line, "1.5", Truth.FN, fx = "x - 1"))
         assertNull(fine.truthError)
         assertEquals(0.0, fine.metrics!!.abs, 1e-12)
@@ -115,6 +128,11 @@ class AuditFixesTest {
         val r = solveRoot(RootInput(RootMethod.NEWTON, "sqrt(x) - 1", x0 = "0"))
         assertTrue(r.converged)
         assertEquals(1.0, r.root, 1e-5)
+        // The Working pane names the difference that was actually used.
+        val slope = explainStep(r, 1).lines.first { it.title == StepTitle.SLOPE }.formula
+        assertTrue(slope.startsWith("f′(xₙ₋₁) ≈ (f(x+h) − f(x)) / h = "), slope)
+        val central = explainStep(solveRoot(RootInput(RootMethod.NEWTON, "x^2 - 2", x0 = "1")), 1)
+        assertTrue(central.lines.first { it.title == StepTitle.SLOPE }.formula.contains("(f(x+h) − f(x−h)) / 2h"))
     }
 
     @Test

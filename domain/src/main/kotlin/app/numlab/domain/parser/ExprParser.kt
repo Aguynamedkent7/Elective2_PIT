@@ -47,8 +47,11 @@ private fun Tok.text(): String = when (this) {
 /** Longest f(x) accepted (#7). Keeps the parser and the nested evaluator well inside the thread stack. */
 const val MAX_EXPR_LENGTH = 500
 
-/** Deepest nesting of brackets, signs and powers accepted (#7). */
-const val MAX_EXPR_DEPTH = 100
+/**
+ * Deepest parser nesting accepted (#7). Each sign, power or function argument counts 1 and each bracket
+ * level counts 2, so this allows about 100 levels of brackets.
+ */
+const val MAX_EXPR_DEPTH = 200
 
 private fun isWs(c: Char) = WS.matches(c.toString())
 
@@ -90,7 +93,18 @@ private fun tokenize(src: String): List<Tok> {
             c.isAsciiLetter() || c == '_' -> {
                 var j = i
                 while (j < s.length && (s[j].isAsciiLetter() || s[j].isAsciiDigit() || s[j] == '_')) j++
-                toks += Tok.Id(s.substring(i, j).lowercase())
+                val name = s.substring(i, j).lowercase()
+                // `log 10(x)` used to mean log10(x) (math.js strips spaces). Now that spaces separate names it
+                // would silently be log(10)·x, so ask for the intended spelling instead.
+                var k = j
+                while (k < s.length && isWs(s[k])) k++
+                if (k > j) {
+                    var m = k
+                    while (m < s.length && s[m].isAsciiDigit()) m++
+                    val joined = name + s.substring(k, m)
+                    if (m > k && joined in UNARY) throw DomainException("Write \"$joined\" without a space")
+                }
+                toks += Tok.Id(name)
                 i = j
             }
             c == '√' -> { toks += Tok.Id("sqrt"); i++ }
@@ -157,32 +171,37 @@ private class Parser(private val toks: List<Tok>) {
 
     private var depth = 0
 
-    // Every recursive path (brackets, function arguments, signs, powers) passes through here, so this bounds
-    // both the parser's stack and the depth of the compiled lambda chain (#7).
-    private fun unary(): Fn {
-        if (++depth > MAX_EXPR_DEPTH) throw DomainException("Expression is nested too deeply (max $MAX_EXPR_DEPTH levels)")
+    // Every recursive path (brackets, function arguments with or without brackets, signs, powers, implicit
+    // products) goes through unary() or power(), so counting both bounds the parser's stack and the depth of
+    // the compiled lambda chain (#7).
+    private inline fun nested(block: () -> Fn): Fn {
+        if (++depth > MAX_EXPR_DEPTH) throw DomainException("Expression is nested too deeply")
         try {
-            if (isOp(peek(), '-')) {
-                p++
-                val a = unary()
-                return { x -> -a(x) }
-            }
-            if (isOp(peek(), '+')) {
-                p++
-                return unary()
-            }
-            return power()
+            return block()
         } finally {
             depth--
         }
     }
 
-    private fun power(): Fn {
+    private fun unary(): Fn = nested {
+        if (isOp(peek(), '-')) {
+            p++
+            val a = unary()
+            return@nested { x -> -a(x) }
+        }
+        if (isOp(peek(), '+')) {
+            p++
+            return@nested unary()
+        }
+        power()
+    }
+
+    private fun power(): Fn = nested {
         val base = atom()
-        if (!isOp(peek(), '^')) return base
+        if (!isOp(peek(), '^')) return@nested base
         p++
         val ex = unary()
-        return { x ->
+        return@nested { x ->
             val b = base(x)
             val e = ex(x)
             if (b == 0.0 && e < 0) throw DomainException("Division by zero at x = ${fmt(x, 4)}")

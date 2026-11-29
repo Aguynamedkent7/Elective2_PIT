@@ -283,18 +283,16 @@ fun interpolate(inp: InterpInput): InterpResult {
         truthError = e.message
         null
     }
-    val metrics = yTrue?.let {
-        val absoluteError = requireFinite(abs(it - pxe))
-        val rel = if (it == 0.0) null
-            else requireFinite((it - pxe) / it * 100)
-
-        ErrorMetrics(
-            it,
-            absoluteError,
-            rel,
-            rel?.let(::abs),
-            fTrue?.let { f -> bound(f, xs, xe) }
-        )
+    // Overflow in the error arithmetic (e.g. a subnormal true value) is also a comparison failure (#11).
+    val metrics = try {
+        yTrue?.let {
+            val absoluteError = requireFinite(abs(it - pxe))
+            val rel = if (it == 0.0) null else requireFinite((it - pxe) / it * 100)
+            ErrorMetrics(it, absoluteError, rel, rel?.let(::abs), fTrue?.let { f -> bound(f, xs, xe) })
+        }
+    } catch (e: DomainException) {
+        truthError = e.message
+        null
     }
     return InterpResult(
         method = inp.method, points = pts, n = n, xe = xe, p = p, pxe = pxe, coeffs = coeffs,
