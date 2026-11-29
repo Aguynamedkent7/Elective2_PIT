@@ -25,6 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -72,6 +74,8 @@ fun DataTable(
         val total = cols.fold(0.dp) { a, c -> a + c.width }
         val stretch = if (constraints.hasBoundedWidth && maxWidth > total) maxWidth / total else 1f
         val fit = cols.map { it.copy(width = it.width * stretch) }
+        val headers = cols.map { it.headerText() }
+        val cellLabel = stringResource(R.string.cd_table_cell)
         Box(Modifier.clip(RoundedCornerShape(16.dp)).background(cs.surface).horizontalScroll(rememberScrollState())) {
             LazyColumn(Modifier.width(total * stretch).heightIn(max = maxHeight), state) {
                 stickyHeader {
@@ -89,7 +93,11 @@ fun DataTable(
                         ri % 2 == 1 -> cs.surfaceVariant.copy(alpha = 0.55f).compositeOver(cs.surface)
                         else -> cs.surface
                     }
-                    Row(Modifier.background(bg).then(if (onRow != null) Modifier.clickable { onRow(ri) } else Modifier),
+                    // Read a row as "Iter: 1, xₙ: 1.5, …" instead of bare numbers (#29).
+                    val rowDescription = headers.zip(row).joinToString(", ") { (h, cell) -> cellLabel.format(h, cell.text) }
+                    Row(Modifier.background(bg)
+                        .semantics(mergeDescendants = true) { contentDescription = rowDescription }
+                        .then(if (onRow != null) Modifier.clickable { onRow(ri) } else Modifier),
                         verticalAlignment = Alignment.CenterVertically) {
                         row.forEachIndexed { ci, cell -> CellText(cell, fit[ci], pad, ri == active) }
                     }

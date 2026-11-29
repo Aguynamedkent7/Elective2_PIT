@@ -1,6 +1,7 @@
 package app.numlab.ui.workbench
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,7 +38,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -70,20 +74,23 @@ fun InterpInputs(inp: InterpInput, onChange: ((InterpInput) -> InterpInput) -> U
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel(stringResource(R.string.examples))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                INTERP_EXAMPLES.forEach { (label, ex) -> Pill(stringResource(label), { text = ""; onChange { ex } }) }
+                INTERP_EXAMPLES.forEach { (label, ex) -> Pill(stringResource(label), { text = pasteText(ex.rows); onChange { ex } }) }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(stringResource(R.string.data_points), Modifier.weight(1f))
                 Pill(stringResource(R.string.rows), { paste = false }, active = !paste)
-                Pill(stringResource(R.string.paste), { paste = true }, Modifier.padding(start = 6.dp), active = paste)
+                Pill(stringResource(R.string.paste), {
+                    if (!paste) text = pasteText(inp.rows)
+                    paste = true
+                }, Modifier.padding(start = 6.dp), active = paste)
             }
             if (paste) {
                 PasteBox(text) { t ->
                     text = t
-                    val p = parsePoints(t)
-                    if (p.rows.isNotEmpty()) onChange { it.copy(rows = p.rows) }
+                    val rows = pastedRows(t)
+                    if (rows != null) onChange { it.copy(rows = rows) }
                 }
             } else {
                 PointRows(inp.rows) { rows -> onChange { it.copy(rows = rows) } }
@@ -138,27 +145,38 @@ private fun PasteBox(text: String, onText: (String) -> Unit) {
 private fun PointRows(rows: List<PointRow>, onRows: (List<PointRow>) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
+    var moreKeyboard by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("x", Modifier.weight(1f))
             SectionLabel("y", Modifier.weight(1f))
+            Text(
+                stringResource(if (moreKeyboard) R.string.keyboard_numeric else R.string.keyboard_more),
+                Modifier.clickable { moreKeyboard = !moreKeyboard }
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .semantics { role = Role.Button },
+                style = MaterialTheme.typography.labelSmall, color = cs.primary,
+            )
             Spacer(Modifier.width(48.dp))
         }
         rows.forEachIndexed { i, r ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(r.x to stringResource(R.string.cd_point_x, i), r.y to stringResource(R.string.cd_point_y, i)).forEachIndexed { k, (v, label) ->
+                listOf(r.x to stringResource(R.string.cd_point_x, i + 1), r.y to stringResource(R.string.cd_point_y, i + 1)).forEachIndexed { k, (v, label) ->
                     BasicTextField(
                         v, { nv -> onRows(rows.mapIndexed { j, row -> if (j != i) row else if (k == 0) row.copy(x = nv) else row.copy(y = nv) }) },
                         Modifier.weight(1f).heightIn(min = 48.dp).background(cs.surfaceVariant, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 13.dp).semantics { contentDescription = label },
+                            .padding(horizontal = 12.dp, vertical = 13.dp).semantics { stateDescription = label },
                         textStyle = MonoStyle.copy(fontSize = 14.sp, color = cs.onSurface), singleLine = true,
                         cursorBrush = SolidColor(cs.primary),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (moreKeyboard) KeyboardType.Ascii else KeyboardType.Decimal,
+                            imeAction = ImeAction.Next, autoCorrectEnabled = false,
+                        ),
                         keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }),
                     )
                 }
                 IconButton({ onRows(rows.filterIndexed { j, _ -> j != i }) }, enabled = rows.size > 2) {
-                    Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.cd_remove_point, i), tint = cs.onSurfaceVariant)
+                    Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.cd_remove_point, i + 1), tint = cs.onSurfaceVariant)
                 }
             }
         }

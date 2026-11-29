@@ -9,6 +9,8 @@ import app.numlab.domain.interp.Truth
 import app.numlab.domain.model.HistoryItem
 import app.numlab.domain.model.RunCodec
 import app.numlab.domain.model.RunInput
+import app.numlab.domain.model.parseNumber
+import app.numlab.domain.model.parseNumberOrNull
 import app.numlab.domain.repo.Draft
 import app.numlab.domain.repo.HistoryRepository
 import app.numlab.domain.repo.SaveResult
@@ -30,13 +32,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+
 
 class ExtrasTest {
     private val root = RootInput(RootMethod.SECANT, "x^3 - x - 2", "1", "2", "1.5", "1", "2")
     private val sin = InterpInput(InterpMethod.NEWTON_DD,
         listOf(PointRow("0", "0"), PointRow("1", "0.8415"), PointRow("2", "0.9093"), PointRow("3", "0.1411")), "1.5", Truth.VALUE, yTrue = "0.9975")
+
+    @Test
+    fun numericFieldsAcceptFiniteConstantExpressions() {
+        assertEquals(Math.PI / 2, parseNumber("pi/2", "a"), 1e-12)
+        assertEquals(1.0 / 3.0, parseNumber("1/3", "x₀"), 1e-12)
+        assertEquals(kotlin.math.sqrt(2.0), parseNumber("sqrt(2)", "true value"), 1e-12)
+        assertEquals(Math.E, parseNumber("e", "xₑ"), 1e-12)
+        assertEquals(-1.0, parseNumber("−1", "a"), 0.0)
+        assertEquals(null, parseNumberOrNull("x - x + 3"))
+        assertEquals(null, parseNumberOrNull("1/0"))
+    }
 
     @Test
     fun codecRoundTripsBothKinds() {
@@ -102,5 +117,66 @@ class ExtrasTest {
         assertTrue(ObserveHistoryUseCase(repo)().first().first().pinned)
         assertEquals(1L, DeleteRunUseCase(repo)(1)?.id)
         assertEquals(Draft(null, null, false), Draft(null, null, false))
+    }
+
+    @Test
+    fun `sig5 formats non-finite values without throwing`() {
+        assertEquals("NaN", Fmt.sig5(Double.NaN))
+        assertEquals("Infinity", Fmt.sig5(Double.POSITIVE_INFINITY))
+        assertEquals("-Infinity", Fmt.sig5(Double.NEGATIVE_INFINITY))
+    }
+
+    @Test
+    fun `interpolation reports numeric overflow as a domain error`() {
+        val huge = listOf(
+            PointRow("0", "1e308"),
+            PointRow("1", "-1e308"),
+            PointRow("2", "1e308"),
+        )
+
+        for (method in InterpMethod.entries) {
+            assertThrows(app.numlab.domain.model.DomainException::class.java) {
+                app.numlab.domain.interp.interpolate(
+                    InterpInput(method, huge, "1")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `interpolation reports near duplicate nodes as a domain error when arithmetic overflows`() {
+        val rows = listOf(
+            PointRow("0", "0"),
+            PointRow("1e-310", "1")
+        )
+
+        for (method in InterpMethod.entries) {
+            assertThrows(app.numlab.domain.model.DomainException::class.java) {
+                app.numlab.domain.interp.interpolate(
+                    InterpInput(method, rows, "0.5")
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `large interpolation input never leaks arithmetic exceptions`() {
+        val rows = (0..299).map {
+            PointRow(it.toString(), (it * it).toString())
+        }
+
+        for (method in InterpMethod.entries) {
+            val thrown = runCatching {
+                app.numlab.domain.interp.interpolate(
+                    InterpInput(method, rows, "1")
+                )
+            }.exceptionOrNull()
+
+            assertTrue(
+                thrown == null ||
+                    thrown is app.numlab.domain.model.DomainException,
+                "$method leaked unexpected exception: $thrown"
+            )
+        }
     }
 }

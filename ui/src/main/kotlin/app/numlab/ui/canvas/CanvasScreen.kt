@@ -106,7 +106,8 @@ fun CanvasScreen(st: WorkbenchState, a: HomeActions, snackbar: SnackbarHostState
         }
         if (spec != null) {
             val desc = if (rootRes != null) stringResource(R.string.graph_a11y_root, Fmt.fmt(rootRes.root, st.decimals))
-            else stringResource(R.string.graph_a11y_interp, Fmt.fmt(interpRes!!.xe, 3), Fmt.fmt(interpRes.pxe, st.decimals))
+            else stringResource(R.string.graph_a11y_interp, Fmt.fmt(interpRes!!.xe, 3), Fmt.fmt(interpRes.pxe, st.decimals)) +
+                " " + stringResource(R.string.graph_a11y_drag_hint)
             Plot(
                 spec.curves, spec.points, spec.overlays, spec.domain, desc, Modifier.fillMaxSize(),
                 padTop = top + 74.dp, padBottom = padB, includeZero = spec.includeZero, controlsTop = top + 76.dp,

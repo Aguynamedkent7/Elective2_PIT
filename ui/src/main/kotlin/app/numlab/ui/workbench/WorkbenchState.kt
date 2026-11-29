@@ -8,7 +8,9 @@ import app.numlab.domain.interp.NodeKind
 import app.numlab.domain.interp.PointRow
 import app.numlab.domain.interp.Truth
 import app.numlab.domain.interp.genNodes
+import app.numlab.domain.interp.parsePoints
 import app.numlab.domain.model.RunInput
+import app.numlab.domain.model.parseNumberOrNull
 import app.numlab.domain.parser.ExprParser
 import app.numlab.domain.roots.RootInput
 import app.numlab.domain.roots.RootMethod
@@ -80,11 +82,19 @@ data class WorkbenchState(
 }
 
 fun pointCount(rows: List<PointRow>) = rows.count {
-    it.x.trim().toDoubleOrNull()?.isFinite() == true && it.y.trim().toDoubleOrNull()?.isFinite() == true
+    parseNumberOrNull(it.x) != null && parseNumberOrNull(it.y) != null
 }
 
 val START_ROOT = RootInput(RootMethod.BISECTION, "", "1", "2", "1.5", "1", "2")
 val BLANK_ROWS = List(3) { PointRow("", "") }
+
+/** Current rows as Paste-mode text, one `x y` pair per line; blank rows are skipped (#17). */
+fun pasteText(rows: List<PointRow>): String =
+    rows.filter { it.x.isNotBlank() || it.y.isNotBlank() }.joinToString("\n") { "${it.x.trim()} ${it.y.trim()}" }
+
+/** Rows for edited Paste-mode text: blank text clears to [BLANK_ROWS], text with no pairs keeps the rows (null). */
+fun pastedRows(text: String): List<PointRow>? =
+    if (text.isBlank()) BLANK_ROWS else parsePoints(text).rows.ifEmpty { null }
 val START_INTERP = InterpInput(InterpMethod.LAGRANGE, BLANK_ROWS, "")
 
 /** Root presets (prototype `PRESETS`): label to fx, a, b, x0, s0, s1. */
@@ -112,7 +122,7 @@ val INTERP_EXAMPLES: List<Pair<Int, InterpInput>> = listOf(
 
 /** Tolerance exponent e for 10⁻ᵉ, clamped to 1..12 (prototype `tolExp`). */
 fun tolExp(tol: String): Int {
-    val v = tol.trim().toDoubleOrNull()
+    val v = parseNumberOrNull(tol)
     return if (v != null && v.isFinite() && v > 0) Math.round(-kotlin.math.log10(v)).toInt().coerceIn(1, 12) else 5
 }
 
