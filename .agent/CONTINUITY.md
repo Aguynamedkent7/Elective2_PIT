@@ -47,3 +47,9 @@
 - Left as-is: dependency-update lint warnings (no toolchain bumps at release), deprecated AdMob
   `getCurrentOrientationAnchoredAdaptiveBannerAdSize` (works; change needs real ads to verify).
 - Env: host had only JDK 17; Temurin 21 unpacked to ~/.jdks (user dir, no system package).
+- Follow-up (same day): user wants real AdMob ads. Swapped to `getLargeAnchoredAdaptiveBannerAdSize`
+  (checked on the emulator: 128 dp banner, no overlap), release check now validates the ID format,
+  rejects test IDs and mismatched accounts, and RELEASE.md has an AdMob go-live checklist.
+- Blocker: the real AdMob app/banner IDs aren't on this machine and the Chrome extension wasn't
+  connected, so the v0.7.0 GitHub Release (APK/AAB built with real IDs) and app-ads.txt on
+  aguynamedkent7.github.io are waiting on the user.

@@ -41,6 +41,21 @@ AdMob treats that as invalid traffic.
 For EEA/UK users, create a GDPR message under **Privacy & messaging** in the AdMob console. The app
 then shows it through UMP on launch and offers "Ad privacy choices" in Settings.
 
+The release check also rejects Google's test IDs, malformed IDs, and an app ID and banner ID from
+different AdMob accounts.
+
+### AdMob go-live checklist
+1. AdMob → **Apps → Add app** → Android → "not published yet" → name `NumLab`. Copy the **App ID**
+   (`ca-app-pub-…~…`). Then **Ad units → Banner** and copy its ID (`ca-app-pub-…/…`).
+2. Put both IDs in `~/.gradle/gradle.properties` (above) and build the bundle without `releaseCheck=false`.
+3. **app-ads.txt**: publish `google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0` (your publisher
+   ID is the digits of the App ID before `~`) at the root of your developer website, e.g.
+   `https://aguynamedkent7.github.io/app-ads.txt` (`public/app-ads.txt` in that repo). Enter the same
+   website as **Website** in the Play Console store listing.
+4. After the Play listing is live, link it in AdMob (**App settings → Add app store details**). AdMob
+   then reviews the app; until then ads serve in limited numbers.
+5. Add your own phone as a test device in AdMob (**Settings → Test devices**) so you never tap a live ad.
+
 ## Version
 - `numlab.versionCode` (single integer) and `numlab.versionName` in `gradle.properties`.
   Bump `versionCode` for every upload.

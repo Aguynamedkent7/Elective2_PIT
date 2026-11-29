@@ -49,7 +49,7 @@ private const val RETRY_BASE_MS = 15_000L
 @Composable
 private fun Banner(widthDp: Int, active: Boolean) {
     val context = LocalContext.current
-    val size = remember { AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp) }
+    val size = remember { AdSize.getLargeAnchoredAdaptiveBannerAdSize(context, widthDp) }
     var failures by remember { mutableIntStateOf(0) }
     val failed = failures > 0
     val adView = remember {
