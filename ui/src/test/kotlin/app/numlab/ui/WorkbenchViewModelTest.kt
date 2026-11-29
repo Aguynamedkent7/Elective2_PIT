@@ -11,6 +11,9 @@ import app.numlab.ui.workbench.SOLVE_DEBOUNCE_MS
 import app.numlab.ui.workbench.WorkbenchViewModel
 import app.numlab.ui.workbench.INTERP_EXAMPLES
 import app.numlab.ui.workbench.UNDO_COMMIT_MS
+import app.numlab.domain.model.RunCodec
+import app.numlab.domain.model.RunInput
+import app.numlab.domain.roots.RootInput
 import app.numlab.domain.roots.RootMethod
 import app.numlab.domain.roots.RootResult
 import app.numlab.domain.interp.InterpResult
@@ -159,5 +162,39 @@ class WorkbenchViewModelTest {
         settle()
         assertEquals("1e-9", st.root.tol)                // untouched -> follows the new default
         assertEquals("77", st.root.maxIter)              // user's own value is kept
+    }
+
+    @Test
+    fun undoRedoUpdatesSyntaxError() = runTest(dispatcher) {
+        vm.applyPreset(ROOT_PRESETS[0]); settle()
+        advanceTimeBy(UNDO_COMMIT_MS + 1)
+        vm.setRoot { it.copy(fx = "x^3 - x - (") }
+        assertEquals("Expression ends early", st.rootSyntax)
+        assertEquals("Expression ends early", st.visibleError?.message)
+        assertEquals(Lock.FIX, st.lock)
+
+        vm.undo(); settle()
+        assertEquals("x^3 - x - 2", st.root.fx)
+        assertNull(st.rootSyntax)
+        assertNull(st.visibleError)
+        assertNull(st.lock)
+
+        vm.redo()
+        assertEquals("x^3 - x - (", st.root.fx)
+        assertEquals("Expression ends early", st.rootSyntax)
+        assertEquals("Expression ends early", st.visibleError?.message)
+        assertEquals(Lock.FIX, st.lock)
+    }
+
+    @Test
+    fun restoredInvalidRootSetsSyntaxError() = runTest(dispatcher) {
+        val handle = SavedStateHandle(
+            mapOf("root" to RunCodec.encode(RunInput.Root(RootInput(RootMethod.BISECTION, "x^3 - (")))),
+        )
+        val restored = WorkbenchViewModel(history, fakeSettings, handle, dispatcher)
+        assertEquals("Expression ends early", restored.state.value.rootSyntax)
+        assertEquals("Expression ends early", restored.state.value.visibleError?.message)
+        assertEquals(Lock.FIX, restored.state.value.lock)
+        advanceUntilIdle()
     }
 }
