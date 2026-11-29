@@ -139,7 +139,7 @@ fun HistoryScreen(vm: HistoryViewModel, decimals: Int, nav: HistoryNav, adBanner
                             pin = { vm.togglePin(card.item) },
                             open = nav.openInputs,
                             openGraph = nav.openGraph,
-                            menu = { solved -> CardMenu(card, solved, decimals, nav, vm, delete, toast, ex) },
+                            menu = { activeRun, solved -> CardMenu(card, activeRun, solved, decimals, nav, vm, delete, toast, ex) },
                         ))
                     }
                 }
@@ -182,8 +182,8 @@ private fun Empty(noRuns: Boolean) {
 
 @Composable
 private fun CardMenu(
-    card: Card, solved: Solved?, decimals: Int, nav: HistoryNav, vm: HistoryViewModel, delete: (HistoryItem) -> Unit, toast: (Int) -> Unit,
-    ex: app.numlab.ui.components.Exporter,
+    card: Card, activeRun: RunInput, solved: Solved?, decimals: Int, nav: HistoryNav, vm: HistoryViewModel,
+    delete: (HistoryItem) -> Unit, toast: (Int) -> Unit, ex: app.numlab.ui.components.Exporter,
 ) {
     var open by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -191,8 +191,8 @@ private fun CardMenu(
         IconButton({ open = true }) { Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.cd_more)) }
         DropdownMenu(open, { open = false }) {
             val ok = solved != null
-            MenuRow(R.string.menu_open_inputs, Icons.Outlined.Edit) { open = false; nav.openInputs(card.item.run) }
-            MenuRow(R.string.menu_open_graph, Icons.AutoMirrored.Outlined.ShowChart, ok) { open = false; nav.openGraph(card.item.run) }
+            MenuRow(R.string.menu_open_inputs, Icons.Outlined.Edit) { open = false; nav.openInputs(activeRun) }
+            MenuRow(R.string.menu_open_graph, Icons.AutoMirrored.Outlined.ShowChart, ok) { open = false; nav.openGraph(activeRun) }
             MenuRow(R.string.menu_duplicate, Icons.Outlined.LibraryAdd) { open = false; vm.duplicate(card.item); toast(R.string.duplicated) }
             MenuRow(R.string.menu_copy_result, Icons.Outlined.ContentCopy, ok) { open = false; ex.copyText(solved!!.resultText(ctx, decimals)); toast(R.string.copied_result) }
             MenuRow(R.string.menu_copy_csv, Icons.Outlined.TableChart, ok) { open = false; ex.copyText(solved!!.csv()); toast(R.string.copied_csv) }

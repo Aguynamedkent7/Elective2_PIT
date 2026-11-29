@@ -140,11 +140,13 @@ class WorkbenchViewModel @Inject constructor(
 
     fun setModule(m: Module) = mutate { it.copy(module = m) }
 
+    private fun syntaxError(fx: String): String? =
+        if (fx.isBlank()) null else ExprParser.compile(fx).exceptionOrNull()?.message
+
     fun setRoot(transform: (RootInput) -> RootInput) = mutate { st ->
         val r = transform(st.root)
         // A syntax error hides the previous result at once instead of after the debounce (PLAN §8).
-        val syntax = if (r.fx.isBlank()) null else ExprParser.compile(r.fx).exceptionOrNull()?.message
-        st.copy(root = r, rootSyntax = syntax)
+        st.copy(root = r, rootSyntax = syntaxError(r.fx))
     }
 
     fun setInterp(transform: (InterpInput) -> InterpInput) = mutate { it.copy(interp = transform(it.interp)) }
@@ -175,7 +177,7 @@ class WorkbenchViewModel @Inject constructor(
             // A changed input drops its (now stale) outcome so nothing waits on an old result.
             is RunInput.Root -> st.copy(module = Module.ROOTS, root = run.input,
                 rootOutcome = if (run.input == st.root) st.rootOutcome else Outcome.Idle,
-                rootSyntax = run.input.fx.takeIf { it.isNotBlank() }?.let { ExprParser.compile(it).exceptionOrNull()?.message })
+                rootSyntax = syntaxError(run.input.fx))
             is RunInput.Interp -> run.input.copy(rows = run.input.rows.ifEmpty { BLANK_ROWS }).let {
                 st.copy(module = Module.INTERP, interp = it, interpOutcome = if (it == st.interp) st.interpOutcome else Outcome.Idle)
             }
@@ -194,7 +196,7 @@ class WorkbenchViewModel @Inject constructor(
         val v = move(stack) ?: return
         _state.update {
             when (v) {
-                is RootInput -> it.copy(root = v)
+                is RootInput -> it.copy(root = v, rootSyntax = syntaxError(v.fx))
                 is InterpInput -> it.copy(interp = v)
                 else -> it
             }.withUndoFlags()
@@ -289,8 +291,14 @@ class WorkbenchViewModel @Inject constructor(
         val root = saved.get<String>(KEY_ROOT)?.let { (RunCodec.decodeOrNull(it) as? RunInput.Root)?.input }
         val interp = saved.get<String>(KEY_INTERP)?.let { (RunCodec.decodeOrNull(it) as? RunInput.Interp)?.input }
         val module = saved.get<String>(KEY_MODULE)?.let { enumOrDefault(it, Module.ROOTS) }
-        return WorkbenchState(module ?: Module.ROOTS, root ?: START_ROOT, interp ?: START_INTERP,
-            graphOpen = saved.get<Boolean>(KEY_GRAPH) == true)
+        val resolvedRoot = root ?: START_ROOT
+        return WorkbenchState(
+            module ?: Module.ROOTS,
+            resolvedRoot,
+            interp ?: START_INTERP,
+            rootSyntax = syntaxError(resolvedRoot.fx),
+            graphOpen = saved.get<Boolean>(KEY_GRAPH) == true,
+        )
     }
 
     /** Fresh start (not a process-death restore): settings defaults, then the draft if D2 is on. */
@@ -299,8 +307,10 @@ class WorkbenchViewModel @Inject constructor(
         val st = settings.settings.first()
         val draft = if (st.restoreSession) settings.draft.first() else null
         _state.update {
+            val nextRoot = draft?.roots?.input ?: it.root.copy(tol = st.defaultTolerance, maxIter = st.defaultMaxIter)
             it.copy(
-                root = draft?.roots?.input ?: it.root.copy(tol = st.defaultTolerance, maxIter = st.defaultMaxIter),
+                root = nextRoot,
+                rootSyntax = syntaxError(nextRoot.fx),
                 interp = draft?.interp?.input ?: it.interp,
                 module = if (draft?.lastModuleIsInterp == true) Module.INTERP else it.module,
             )
