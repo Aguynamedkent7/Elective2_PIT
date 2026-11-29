@@ -28,6 +28,7 @@
     <string name="cd_increase">Increase %1$s</string>
     <string name="cd_point_x">Point %1$d, x coordinate</string>
     <string name="cd_point_y">Point %1$d, y coordinate</string>
+    <string name="cd_table_cell">%1$s: %2$s</string>
     <string name="keyboard_more">More</string>
     <string name="keyboard_numeric">123</string>
 
@@ -153,6 +154,7 @@
     <string name="graph_point_iter">n = %1$d</string>
     <string name="graph_a11y_root">Graph of f(x). Root at x ≈ %1$s.</string>
     <string name="graph_a11y_interp">Graph of the interpolating polynomial. P(%1$s) = %2$s.</string>
+    <string name="graph_a11y_drag_hint">Points and the xₑ line can be dragged here, or edited in the Inputs tab.</string>
 
     <string name="menu_save">Save to history</string>
     <string name="menu_copy_result">Copy result</string>
