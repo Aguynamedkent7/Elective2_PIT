@@ -124,12 +124,12 @@ fun explainStep(res: RootResult, idx: Int): Working {
         }
     }
     if (r.abs != null) lines += WorkLine(StepTitle.CHANGE, "|xₙ − xₙ₋₁| = ${fmtE(r.abs)}")
-       val note = when {
+    val note = when {
         idx != res.rows.lastIndex -> null
         r.fx == 0.0 -> StopNote.ExactZero
         res.converged -> StopNote.Converged(fmtE(r.abs), jsNum(res.tol))
         else -> StopNote.IterationLimit
-   }
+    }
     return Working(lines, note)
 }
 
