@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -223,7 +224,7 @@ private fun Summary(solved: Solved, decimals: Int, ink: Color) {
                 when (solved) {
                     is Solved.Root -> {
                         Chip(stringResource(if (solved.res.converged) R.string.converged else R.string.not_converged_short), ink)
-                        Text(stringResource(R.string.iterations_last_change, solved.res.iterations, fmtE(solved.res.finalAbs)), style = small, color = ink.copy(alpha = 0.7f))
+                        Text(pluralStringResource(R.plurals.iterations_last_change, solved.res.iterations, solved.res.iterations, fmtE(solved.res.finalAbs)), style = small, color = ink.copy(alpha = 0.7f))
                     }
                     is Solved.Interp -> {
                         Chip(stringResource(R.string.degree, solved.res.n), ink)

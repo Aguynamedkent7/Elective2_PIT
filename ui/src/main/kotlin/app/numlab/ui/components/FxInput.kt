@@ -18,7 +18,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Backspace
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
@@ -130,7 +130,7 @@ private fun KeyRow(tfv: TextFieldValue, update: (TextFieldValue) -> Unit) {
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         KEYS.forEach { (l, t, fn) -> Key({ tick(); put(t, fn) }) { Text(l, style = MonoStyle.copy(fontSize = 14.sp)) } }
-        Key({ tick(); del() }) { Icon(Icons.Outlined.Backspace, stringResource(R.string.cd_backspace), Modifier.size(18.dp)) }
+        Key({ tick(); del() }) { Icon(Icons.AutoMirrored.Outlined.Backspace, stringResource(R.string.cd_backspace), Modifier.size(18.dp)) }
     }
 }
 

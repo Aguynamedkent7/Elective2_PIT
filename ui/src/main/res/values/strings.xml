@@ -59,7 +59,10 @@
     <string name="paste">Paste</string>
     <string name="paste_hint">Paste pairs from a spreadsheet, or type them.</string>
     <string name="paste_odd">One value is missing a partner. Each point needs x and y.</string>
-    <string name="paste_ok">%1$d points understood</string>
+    <plurals name="paste_ok">
+        <item quantity="one">%1$d point understood</item>
+        <item quantity="other">%1$d points understood</item>
+    </plurals>
     <string name="paste_capped">Only the first %1$d of %2$d points are used.</string>
     <string name="paste_placeholder">0 0\n1 0.8415\n2 0.9093</string>
     <string name="add_point">Add point</string>
@@ -79,10 +82,19 @@
     <string name="p_label">P(%1$s) · %2$s</string>
     <string name="p_label_short">P(%1$s)</string>
     <string name="converged">Converged</string>
-    <string name="not_converged">Not converged after %1$d iterations</string>
+    <plurals name="not_converged">
+        <item quantity="one">Not converged after %1$d iteration</item>
+        <item quantity="other">Not converged after %1$d iterations</item>
+    </plurals>
     <string name="not_converged_short">Not converged</string>
-    <string name="iterations_last_change">%1$d iterations · last change %2$s</string>
-    <string name="iterations_n">%1$d iterations</string>
+    <plurals name="iterations_last_change">
+        <item quantity="one">%1$d iteration · last change %2$s</item>
+        <item quantity="other">%1$d iterations · last change %2$s</item>
+    </plurals>
+    <plurals name="iterations_n">
+        <item quantity="one">%1$d iteration</item>
+        <item quantity="other">%1$d iterations</item>
+    </plurals>
     <string name="abs_error_badge">|error| %1$s</string>
     <string name="degree">Degree %1$d</string>
     <string name="percent_off">%1$s %% off</string>
@@ -175,7 +187,10 @@
     <string name="copied_latex">LaTeX copied</string>
     <string name="run_deleted">Run deleted</string>
     <string name="duplicated">Duplicated</string>
-    <string name="result_text_root">x* ≈ %1$s (%2$s, %3$d iterations)</string>
+    <plurals name="result_text_root">
+        <item quantity="one">x* ≈ %1$s (%2$s, %3$d iteration)</item>
+        <item quantity="other">x* ≈ %1$s (%2$s, %3$d iterations)</item>
+    </plurals>
     <string name="result_text_interp">P(%1$s) = %2$s</string>
 
     <string name="history_title">History</string>

@@ -73,7 +73,7 @@ val releaseConfigProblems: List<String> = buildList {
     if (!rootProject.file("keystore.properties").exists()) add("keystore.properties is missing (release would be unsigned)")
 }
 val releaseCheck = providers.gradleProperty("numlab.releaseCheck").map { it != "false" }.getOrElse(true)
-val checkReleaseConfig by tasks.registering {
+val checkReleaseConfig = tasks.register("checkReleaseConfig") {
     description = "Fails a release build that would ship test ads or be unsigned (#24)."
     val problems = if (releaseCheck) releaseConfigProblems else emptyList()
     doLast {
