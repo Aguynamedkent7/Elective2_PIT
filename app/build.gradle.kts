@@ -68,8 +68,22 @@ kotlin { jvmToolchain(21) }
 // or keystore.properties are missing. `-Pnumlab.releaseCheck=false` skips this for local test builds
 // (docs/RELEASE.md). Compile, lint and unit-test tasks for the release variant are unaffected.
 val releaseConfigProblems: List<String> = buildList {
-    if (!providers.gradleProperty("numlab.admob.appId").isPresent) add("numlab.admob.appId is not set (release would serve test ads)")
-    if (!providers.gradleProperty("numlab.admob.bannerId").isPresent) add("numlab.admob.bannerId is not set (release would serve test ads)")
+    // Format: app ID ca-app-pub-<16 digits>~<10 digits>, banner ID ca-app-pub-<16 digits>/<10 digits>.
+    val appId = providers.gradleProperty("numlab.admob.appId").orNull
+    val bannerId = providers.gradleProperty("numlab.admob.bannerId").orNull
+    fun check(key: String, id: String?, sep: Char, testId: String) {
+        when {
+            id == null -> add("$key is not set (release would serve test ads)")
+            id == testId || id.startsWith("ca-app-pub-3940256099942544") -> add("$key is Google's test ID")
+            !Regex("""ca-app-pub-\d{16}$sep\d{10}""").matches(id) ->
+                add("$key should look like ca-app-pub-0000000000000000${sep}0000000000")
+        }
+    }
+    check("numlab.admob.appId", appId, '~', admobTestAppId)
+    check("numlab.admob.bannerId", bannerId, '/', admobTestBannerId)
+    if (isEmpty() && appId?.substringBefore('~') != bannerId?.substringBefore('/')) {
+        add("numlab.admob.appId and numlab.admob.bannerId belong to different AdMob accounts")
+    }
     if (!rootProject.file("keystore.properties").exists()) add("keystore.properties is missing (release would be unsigned)")
 }
 val releaseCheck = providers.gradleProperty("numlab.releaseCheck").map { it != "false" }.getOrElse(true)
