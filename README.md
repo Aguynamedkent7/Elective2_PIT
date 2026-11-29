@@ -22,20 +22,35 @@ Find roots, interpolate data, and see every iteration step by step. Every featur
 
 </div>
 
+## What's new in 0.7.0
+
+A hardening release that closes the November 2026 audit ([#35](https://github.com/Aguynamedkent7/Elective2_PIT/issues/35)).
+
+- **No more crashes** from very long or deeply nested functions, huge or nearly identical interpolation values, or a damaged history entry or saved session.
+- **More natural input.** `x sin(x)`, `2 pi x` and `sin x` work, and numeric fields accept `pi/2`, `1/3`, `sqrt(2)` and `−1`. The tolerance can be typed (e.g. `5e-4`), and suggested brackets now search up to ±1000.
+- **More accurate results.** Newton works at the edge of a function's domain and for very small-scale functions. The working pane says when f(x) is exactly 0. An optional comparison that fails no longer hides the interpolation result.
+- **Exports follow your Decimals setting**, and tiny roots export to LaTeX as `1.000 \times 10^{-9}` instead of `0.000000`.
+- **Smoother.** The graph is sampled off the main thread, and the history limit (200) only counts unpinned runs, so a new save is never dropped straight away.
+- **Accessibility.** Clearer TalkBack labels (*"Point 1, x coordinate"*), table rows read with their column names, and less re-announcing while you type.
+
+Every behaviour change is recorded in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
 ## Features
 
 ### Root finding
 - **Bisection**, **Newton–Raphson** and **Secant** methods.
-- Type any `f(x)` (`x^3 - x - 2`, `ln(x) + x - 2`, `√x`, `sin`, `cos`, `tan`, `e^x`…) or tap one of the examples.
-- Suggested starting brackets when a sign change is detected.
+- Type any `f(x)` (`x^3 - x - 2`, `ln(x) + x - 2`, `x sin(x)`, `2 pi x`, `√x`, `e^x`…) or tap one of the examples. Up to 500 characters.
+- Start values accept constants and simple expressions such as `pi/2`, `1/3` or `sqrt(2)`.
+- Suggested starting brackets when a sign change is detected, searching [-10, 10] first and then out to [-1000, 1000].
+- Tolerance can be stepped by powers of ten or typed directly.
 - Full iteration table (xₙ, f(xₙ), absolute and relative error) plus a plain-language walkthrough of each step.
 - Clear errors when a method can't run, such as `f(a) and f(b) must have opposite signs`. Rows computed before the error stay on screen.
 
 ### Interpolation
 - **Lagrange** and **Newton divided differences**.
-- Enter points row by row or paste them (`0 0, 1 0.8415, 2 0.9093`).
+- Enter up to 50 points row by row or paste them (`0 0, 1 0.8415, 2 0.9093`). Paste mode starts from the current points.
 - Shows P(xₑ), the expanded polynomial, the Lagrange basis terms or divided-difference table, and the error.
-- If you give the true function, it also shows the theoretical error bound.
+- If you give the true function, it also shows the theoretical error bound. If the true value can't be computed, the result still shows and the Errors pane says why.
 
 ### Interactive graph
 - Pan and zoom the plot. Root markers, brackets and tangent or secant lines follow the iteration you select.
@@ -46,7 +61,7 @@ Find roots, interpolate data, and see every iteration step by step. Every featur
 - Runs are saved when you open the graph or tap Save. You can pin, filter and reopen them.
 - Preview the same problem with another method (**Try Newton**, **Try Secant**) right on the card.
 - Swipe a card to delete it, with undo.
-- Export as CSV or LaTeX, or copy the result as text.
+- Export as CSV or LaTeX, or copy the result as text, using your Decimals setting.
 
 ### Polish
 - Light, dark and system themes.
@@ -79,7 +94,7 @@ cd Elective2_PIT
 ./gradlew :app:installDebug         # install on a connected device or emulator
 ```
 
-Release builds are signed with an upload key read from a git-ignored `keystore.properties`. Without that file the release build is produced unsigned. See [`docs/RELEASE.md`](docs/RELEASE.md) for the full steps.
+Release builds are signed with an upload key read from a git-ignored `keystore.properties` and use the real AdMob IDs from `numlab.admob.appId` / `numlab.admob.bannerId`. If any of these is missing, `assembleRelease` and `bundleRelease` stop with an error instead of producing an unsigned build or one with test ads. Pass `-Pnumlab.releaseCheck=false` for a local test build. See [`docs/RELEASE.md`](docs/RELEASE.md) for the full steps.
 
 ## Testing
 
@@ -108,15 +123,16 @@ Single-activity app built with Jetpack Compose and Material 3. It follows MVVM w
 | `:ui` | Compose screens, the custom `Canvas` plot, motion and theming. |
 | `:app` | Application entry point, Hilt wiring, navigation, AdMob banner and consent. |
 
-Solvers run on `Dispatchers.Default`. A new input cancels the previous calculation.
+Solvers and graph sampling run on `Dispatchers.Default`. A new input cancels the previous calculation.
 
 ## Privacy
 
-Your calculations and history stay on your device. NumLab shows banner ads from **Google AdMob**, which is the only part of the app that uses the `INTERNET` permission. AdMob may collect device data such as the advertising ID, and asks for consent where the law requires it. NumLab has no accounts or analytics of its own.
+Your calculations and history stay on your device. NumLab shows banner ads from **Google AdMob**, which is the only part of the app that uses the `INTERNET` permission. AdMob may collect device data such as the advertising ID, and asks for consent where the law requires it. NumLab has no accounts or analytics of its own. See the full [privacy policy](docs/PRIVACY.md).
 
 ## Project documents
 
 - [`PLAN.md`](PLAN.md): scope, architecture and the phased build plan.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): every deviation from the plan and why it was made.
-- [`docs/RELEASE.md`](docs/RELEASE.md): signing and release process.
+- [`docs/RELEASE.md`](docs/RELEASE.md): signing, release process and Play Data safety answers.
+- [`docs/PRIVACY.md`](docs/PRIVACY.md): privacy policy.
 - [`docs/prototype-src/prototype.html`](docs/prototype-src/prototype.html): interactive design prototype (open in a browser).
