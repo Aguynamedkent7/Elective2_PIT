@@ -30,7 +30,7 @@ const interps = interpCases.map(([name, inp]) => {
   const ev = (x) => r.P(x);
   return { name, input: inp, expected: { n: r.n, Pxe: r.Pxe, coeffs: r.coeffs, poly: r.poly, polyForm: r.polyForm, dd: r.dd, basisAtXe: r.basis, metrics: r.metrics, sample: [-0.5, 0.25, 1, 2.2, 4].map((x) => ({ x, P: ev(x) })) } };
 });
-const exprs = [['x^2+3x', 2], ['-x^2', 2], ['2^-1', 0], ['2 sin(x)', 1], ['2(x+1)', 3], ['x(x+1)', 2], ['3^2^2', 0], ['-2^2', 0], ['sqrt(16)+x', 1], ['ln(e)', 0], ['abs(-3)*x', 2], ['1/(1+25x^2)', 0.9], ['√x', 4], ['2π', 0], ['x e', 2], ['10/4', 0],
+const exprs = [['x^2+3x', 2], ['-x^2', 2], ['2^-1', 0], ['2 sin(x)', 1], ['2(x+1)', 3], ['x(x+1)', 2], ['3^2^2', 0], ['-2^2', 0], ['sqrt(16)+x', 1], ['ln(e)', 0], ['abs(-3)*x', 2], ['1/(1+25x^2)', 0.9], ['√x', 4], ['2π', 0], ['x e', 2], ['x sin(x)', 2], ['2 pi x', 0.5], ['1 000 + x', 1], ['10/4', 0],
   ['sqrt(x)', -1], ['ln(x)', 0], ['1/x', 0], ['x^0.5', -4], ['asin(x)', 2], ['x +', 1], ['(x', 1], ['foo(x)', 1], ['2 $ x', 1]];
 const parser = exprs.map(([e, x]) => { const c = tryCompile(e); if (c.error) return { expr: e, x, error: c.error }; try { return { expr: e, x, value: c.f(x) }; } catch (er) { return { expr: e, x, error: er.message }; } });
 const brackets = ['x^3 - x - 2', 'cos(x) - x', 'x^2 - 2', 'sin(x)', '1/x', 'tan(x)'].map((fx) => ({ fx, brackets: findBrackets(compileExpr(fx)) }));

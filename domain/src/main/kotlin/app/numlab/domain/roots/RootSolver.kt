@@ -56,11 +56,25 @@ class RootFailure(message: String, val rows: List<RootRow>) : DomainException(me
 
 const val MAX_ITER_CAP = 10_000
 
-/** Central difference with `h = 1e-5·max(1,|x|)`. */
+/**
+ * Central difference with `h = 1e-5·max(1,|x|)`. Falls back to a forward, then a backward difference when
+ * `x ± h` leaves f's domain, e.g. `sqrt(x)` at 0 (#19).
+ */
 fun deriv(f: CompiledFn, x: Double, h: Double = 1e-5): Double {
     val hh = h * max(1.0, abs(x))
-    return (f.eval(x + hh) - f.eval(x - hh)) / (2 * hh)
+    return try {
+        (f.eval(x + hh) - f.eval(x - hh)) / (2 * hh)
+    } catch (_: DomainException) {
+        try {
+            (f.eval(x + hh) - f.eval(x)) / hh
+        } catch (_: DomainException) {
+            (f.eval(x) - f.eval(x - hh)) / hh
+        }
+    }
 }
+
+/** Newton's slope is "about 0" relative to f(x), so small-scale functions still work (#19). */
+private fun isFlat(d: Double, fx: Double) = d == 0.0 || abs(d) < 1e-12 * abs(fx)
 
 private fun relOf(abs: Double?, x: Double): Double? = if (abs == null || x == 0.0) null else abs / abs(x) * 100
 
@@ -117,7 +131,7 @@ fun solveRoot(inp: RootInput, fn: CompiledFn? = null): RootResult {
                 rows += RootRow(0, x, fcur, null, null)
                 for (i in 1..maxIter) {
                     val d = deriv(f, x)
-                    if (abs(d) < 1e-12) {
+                    if (isFlat(d, fcur)) {
                         throw DomainException("f′(x) is about 0 at x = ${fmt(x, 4)}. Newton cannot continue")
                     }
                     val xn = x - fcur / d

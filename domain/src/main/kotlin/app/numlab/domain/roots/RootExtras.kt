@@ -67,6 +67,20 @@ fun findBrackets(
     return out
 }
 
+/** Ranges [suggestBrackets] tries in turn: the prototype's [-10, 10] first, then wider (#33). */
+val BRACKET_RANGES = listOf(10.0, 100.0, 1000.0)
+
+/** [findBrackets] on [-10, 10]; when that finds nothing, widens to [-100, 100] and then [-1000, 1000] (#33). */
+fun suggestBrackets(f: CompiledFn): List<Pair<Double, Double>> {
+    for ((i, r) in BRACKET_RANGES.withIndex()) {
+        // 401 steps on the wider ranges: a grid that hits round numbers misses roots that sit exactly on a
+        // sample (f = 0 there is no sign change), e.g. x - 50 on a 0.5 grid.
+        val found = findBrackets(f, -r, r, steps = if (i == 0) 400 else 401)
+        if (found.isNotEmpty()) return found
+    }
+    return emptyList()
+}
+
 /** Heading of one line in the Working pane; `:ui` maps each to a string resource. */
 enum class StepTitle { MIDPOINT, EVALUATE, KEEP_HALF, STARTING_GUESS, SLOPE, NEWTON_STEP, SECANT_STEP, WITH_NUMBERS, CHANGE }
 
