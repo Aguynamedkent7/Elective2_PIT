@@ -28,3 +28,22 @@
 - Decisions: docs/DECISIONS.md (custom Canvas plot, canvas overlay, etc.).
 - Blockers / not done: no physical device, tablet, API 26/30, TalkBack or RTL pass; no
   macrobenchmark or screenshot tests. main not promoted (AGENTS.md: deliberate release only).
+
+## 2026-11-29 — #52 + final release audit (0.7.0)
+- #52 (Windows `:data` tests): root cause is Robolectric's SDK 35+ ICU lookup, which opens the
+  android-all jar from a URL-encoded path (`%20` for a space in the user folder). Still present in
+  Robolectric 4.18.1. Reproduced on Linux with `robolectric.dependency.dir` under a spaced folder
+  (6/7 failed with the same NoSuchFileException → UnsatisfiedLinkError). Fix: `HistoryRepositoryTest`
+  runs on SDK 34; 7/7 pass with spaces in the project, dependency and temp paths.
+- Audit fixes: `<plurals>` for iteration counts and "points understood" ("1 iteration"),
+  AutoMirrored backspace icon (RTL), `tasks.register` instead of the deprecated `by tasks.registering`,
+  stepper "More" toggle only while focused (it truncated "TOLERANCE" to "TOL…" on the home screen).
+- Emulator (numlab35, API 35): 5/5 `connectedDebugAndroidTest` pass; signed R8 release installs,
+  cold start 973 ms, no crashes in logcat, test banner loads.
+- Checks: 142 unit tests green, lint 0 errors, `:domain` coverage gate passes, no secrets in
+  tracked files or history. Signed release APK + AAB built (same upload cert as 0.1.0:
+  6644a021…f335). Built with `-Pnumlab.releaseCheck=false`, so it serves Google's test ads:
+  no real AdMob IDs are configured on this machine.
+- Left as-is: dependency-update lint warnings (no toolchain bumps at release), deprecated AdMob
+  `getCurrentOrientationAnchoredAdaptiveBannerAdSize` (works; change needs real ads to verify).
+- Env: host had only JDK 17; Temurin 21 unpacked to ~/.jdks (user dir, no system package).
