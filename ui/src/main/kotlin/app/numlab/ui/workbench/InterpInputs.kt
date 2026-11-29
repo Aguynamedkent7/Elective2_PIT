@@ -73,20 +73,23 @@ fun InterpInputs(inp: InterpInput, onChange: ((InterpInput) -> InterpInput) -> U
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel(stringResource(R.string.examples))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                INTERP_EXAMPLES.forEach { (label, ex) -> Pill(stringResource(label), { text = ""; onChange { ex } }) }
+                INTERP_EXAMPLES.forEach { (label, ex) -> Pill(stringResource(label), { text = pasteText(ex.rows); onChange { ex } }) }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(stringResource(R.string.data_points), Modifier.weight(1f))
                 Pill(stringResource(R.string.rows), { paste = false }, active = !paste)
-                Pill(stringResource(R.string.paste), { paste = true }, Modifier.padding(start = 6.dp), active = paste)
+                Pill(stringResource(R.string.paste), {
+                    if (!paste) text = pasteText(inp.rows)
+                    paste = true
+                }, Modifier.padding(start = 6.dp), active = paste)
             }
             if (paste) {
                 PasteBox(text) { t ->
                     text = t
-                    val p = parsePoints(t)
-                    if (p.rows.isNotEmpty()) onChange { it.copy(rows = p.rows) }
+                    val rows = pastedRows(t)
+                    if (rows != null) onChange { it.copy(rows = rows) }
                 }
             } else {
                 PointRows(inp.rows) { rows -> onChange { it.copy(rows = rows) } }

@@ -8,6 +8,7 @@ import app.numlab.domain.interp.NodeKind
 import app.numlab.domain.interp.PointRow
 import app.numlab.domain.interp.Truth
 import app.numlab.domain.interp.genNodes
+import app.numlab.domain.interp.parsePoints
 import app.numlab.domain.model.RunInput
 import app.numlab.domain.model.parseNumberOrNull
 import app.numlab.domain.parser.ExprParser
@@ -86,6 +87,14 @@ fun pointCount(rows: List<PointRow>) = rows.count {
 
 val START_ROOT = RootInput(RootMethod.BISECTION, "", "1", "2", "1.5", "1", "2")
 val BLANK_ROWS = List(3) { PointRow("", "") }
+
+/** Current rows as Paste-mode text, one `x y` pair per line; blank rows are skipped (#17). */
+fun pasteText(rows: List<PointRow>): String =
+    rows.filter { it.x.isNotBlank() || it.y.isNotBlank() }.joinToString("\n") { "${it.x.trim()} ${it.y.trim()}" }
+
+/** Rows for edited Paste-mode text: blank text clears to [BLANK_ROWS], text with no pairs keeps the rows (null). */
+fun pastedRows(text: String): List<PointRow>? =
+    if (text.isBlank()) BLANK_ROWS else parsePoints(text).rows.ifEmpty { null }
 val START_INTERP = InterpInput(InterpMethod.LAGRANGE, BLANK_ROWS, "")
 
 /** Root presets (prototype `PRESETS`): label to fx, a, b, x0, s0, s1. */
