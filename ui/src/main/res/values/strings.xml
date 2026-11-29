@@ -108,6 +108,7 @@
     <string name="working_reason_keep_right">%1$s, so a ← c</string>
     <string name="working_stop_converged">Stopped here because the change %1$s is below the tolerance %2$s.</string>
     <string name="working_stop_limit">Stopped at the iteration limit before the change dropped below the tolerance.</string>
+    <string name="working_stop_exact_zero">Stopped here because f(x) is exactly 0.</string>
     <string name="col_iter">Iter</string>
     <string name="col_xn">xₙ</string>
     <string name="col_fxn">f(xₙ)</string>
