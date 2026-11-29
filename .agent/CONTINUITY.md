@@ -53,3 +53,12 @@
 - Blocker: the real AdMob app/banner IDs aren't on this machine and the Chrome extension wasn't
   connected, so the v0.7.0 GitHub Release (APK/AAB built with real IDs) and app-ads.txt on
   aguynamedkent7.github.io are waiting on the user.
+- Released (same day): real AdMob IDs saved to ~/.gradle/gradle.properties (account
+  pub-7830841324318229). Release check passed without overrides; emulator smoke test OK (request
+  flagged as test device; error 3 no-fill is expected for a new ad unit). GitHub Release v0.7.0
+  published from main @ 378f953 with APK + AAB (checksums verified after upload).
+  app-ads.txt added to aguynamedkent7.github.io (main @ 1efe6c8) via the GitHub API, leaving the
+  local v3 WIP untouched.
+- User still to do: Play Console listing (Website = https://aguynamedkent7.github.io, Contains ads,
+  Data safety per RELEASE.md), upload NumLab-0.7.0.aab, then link the listing in AdMob.
+
