@@ -82,7 +82,11 @@ To install the bundle itself: `bundletool build-apks --bundle=app-release.aab --
 then `bundletool install-apks --apks=numlab.apks`.
 
 ## Store assets
-- 512 px icon: `docs/release/play-icon-512.png` (full-bleed, rendered from `docs/assets/logo.svg`).
+All Play listing graphics live in `docs/release/play-store/`:
+- 512 px icon: `icon-512.png` (full-bleed, rendered from `docs/assets/logo.svg`).
+- Feature graphic: `feature-graphic-1024x500.png` (1024×500, no alpha).
+- Phone screenshots: `screenshots/*.png`, 1080×1920 (9:16), light and dark. Rendered from the real app
+  at 360×640 dp, xxhdpi.
 - Data safety: declare what the Google Mobile Ads SDK collects and shares (see Google's
   [data disclosure guide](https://developers.google.com/admob/android/privacy/play-data-disclosure)).
   In Play Console, also set **Contains ads** to yes and answer **Advertising ID** with yes.
